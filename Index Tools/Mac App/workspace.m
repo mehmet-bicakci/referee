@@ -10,6 +10,85 @@ static NSString *string(id value) {
     return [value isKindOfClass:NSString.class] ? value : @"";
 }
 
+static BOOL validPolicyDate(NSString *value) {
+    if (value.length != 10) return NO;
+    NSDateFormatter *formatter = [NSDateFormatter new];
+    formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    formatter.dateFormat = @"yyyy-MM-dd";
+    NSDate *date = [formatter dateFromString:value];
+    return date && [value isEqual:[formatter stringFromDate:date]] && [date compare:NSDate.date] != NSOrderedDescending;
+}
+
+// Reconstruct the outgoing assessment from its saved fields. Never forward a
+// client-supplied object wholesale, even when the expected fields match.
+static NSDictionary *savedAssessment(NSDictionary *draft, NSDictionary *item, NSString *audience) {
+    if (![item isKindOfClass:NSDictionary.class] || ![draft[@"notes"] isKindOfClass:NSDictionary.class]) return nil;
+    NSString *key = string(item[@"key"]);
+    NSRange separator = [key rangeOfString:@"|"];
+    if (separator.location == NSNotFound || !separator.location) return nil;
+    NSString *design = [key substringToIndex:separator.location];
+    NSString *question = [key substringFromIndex:NSMaxRange(separator)];
+    NSDictionary *designs = draft[@"designs"], *hidden = draft[@"hidden"];
+    if (![design isEqual:@"core"] && (![designs isKindOfClass:NSDictionary.class] || ![@YES isEqual:designs[design]])) return nil;
+    if (hidden && (![hidden isKindOfClass:NSDictionary.class] || [@YES isEqual:hidden[key]])) return nil;
+    NSDictionary *note = draft[@"notes"][key];
+    if (![note isKindOfClass:NSDictionary.class]) return nil;
+    NSString *text = string(note[@"text"]), *location = string(note[@"location"]), *route = string(note[@"route"]);
+    if (!question.length || ![question isEqual:item[@"question"]] || ![location isEqual:item[@"location"]] ||
+        ![text isEqual:item[@"text"]] || ![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length ||
+        ![route isEqual:item[@"route"]]) return nil;
+    NSDictionary *targets = @{@"strength":@"author",@"major":@"author",@"minor":@"author",
+                              @"editor":@"editor",@"private":@"private"};
+    if (![targets[route] isEqual:audience]) return nil;
+    return @{@"question":question,@"location":location,@"assessment":text,@"route":route};
+}
+
+static NSDictionary *authorizedAssistance(NSDictionary *draft, NSDictionary *data) {
+    NSString *mode = string(data[@"mode"]), *scope = string(data[@"scope"]);
+    NSString *privacy = string(draft[@"privacy"]), *audience = string(data[@"audience"]);
+    NSDictionary *permissions = draft[@"permissions"];
+    if (![@[@"local",@"cloud"] containsObject:privacy] || ![privacy isEqual:data[@"privacy"]] ||
+        ![@[@"guide",@"translate-only",@"translate",@"polish",@"synthesize"] containsObject:mode] ||
+        ![mode isEqual:data[@"policy"]] || ![permissions isKindOfClass:NSDictionary.class] ||
+        permissions[mode] != (__bridge id)kCFBooleanTrue || !validPolicyDate(string(draft[@"checked"])) ||
+        ![string(draft[@"policySource"]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) return nil;
+    NSString *language = string(draft[@"language"]);
+    if (![@[@"guide",@"polish"] containsObject:mode] && ![language isEqual:data[@"language"]]) return nil;
+    NSString *text = string(data[@"text"]);
+    id context = nil;
+    if ([mode isEqual:@"guide"]) {
+        if (![scope isEqual:@"guide"]) return nil;
+    } else if ([scope isEqual:@"assessment"]) {
+        if (![@[@"translate-only",@"translate"] containsObject:mode]) return nil;
+        context = savedAssessment(draft,data,audience);
+        if (!context) return nil;
+    } else if ([scope isEqual:@"report"]) {
+        if (![@[@"author",@"editor"] containsObject:audience] || ![draft[@"reports"] isKindOfClass:NSDictionary.class]) return nil;
+        NSDictionary *report = draft[@"reports"][audience];
+        if (![report isKindOfClass:NSDictionary.class] || ![string(report[@"text"]) isEqual:data[@"text"]]) return nil;
+        if ([mode isEqual:@"synthesize"]) {
+            NSArray *items = data[@"assessments"];
+            if (![items isKindOfClass:NSArray.class] || !items.count) return nil;
+            NSMutableArray *selected = [NSMutableArray array];
+            NSMutableSet *keys = [NSMutableSet set];
+            for (NSDictionary *item in items) {
+                NSDictionary *assessment = savedAssessment(draft,item,audience);
+                if (!assessment || [keys containsObject:item[@"key"]]) return nil;
+                [keys addObject:item[@"key"]];
+                [selected addObject:assessment];
+            }
+            context = selected;
+        }
+    } else return nil;
+    if (context) {
+        NSData *bytes = [NSJSONSerialization dataWithJSONObject:context options:NSJSONWritingPrettyPrinted error:nil];
+        if (!bytes) return nil;
+        text = [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding];
+    }
+    return @{@"mode":mode,@"policy":mode,@"privacy":privacy,@"scope":scope,@"audience":audience,
+             @"language":language,@"provider":string(data[@"provider"]),@"text":text};
+}
+
 // Keep browser v1 imports within the same bounds as reviewer_helper.html.
 // Wrong field types must not silently replace an existing report with blank text.
 static BOOL validBrowserWorkbook(NSDictionary *data, NSUInteger bytes) {
@@ -311,23 +390,15 @@ static NSString *resource(NSString *name, NSString *extension) {
             [self call:@"notify" value:message];
         }];
     } else if ([type isEqual:@"request"]) {
-        NSString *mode = string(data[@"mode"]);
-        NSString *scope = string(self.draft[@"privacy"]);
-        NSString *audience = string(data[@"audience"]);
-        NSDictionary *permissions = self.draft[@"permissions"];
-        BOOL authorized = !self.unsaved && [@[@"local",@"cloud"] containsObject:scope] &&
-            [scope isEqual:data[@"privacy"]] && [mode isEqual:data[@"policy"]] &&
-            [permissions isKindOfClass:NSDictionary.class] && [@YES isEqual:permissions[mode]] &&
-            [string(self.draft[@"policySource"]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length &&
-            string(self.draft[@"checked"]).length == 10 &&
-            ([mode isEqual:@"guide"] || [string(self.draft[@"reports"][audience][@"text"]) isEqual:data[@"text"]]);
-        if (!authorized) {
-            [self call:@"answer" value:@{@"error":@"check saved permissions and current report before requesting assistance."}];
+        NSString *requestID = string(data[@"requestID"]);
+        NSDictionary *payload = self.unsaved ? nil : authorizedAssistance(self.draft,data);
+        if (!payload || !requestID.length) {
+            [self call:@"answer" value:@{@"requestID":requestID,@"error":@"check the saved assessment, audience and journal permissions before requesting assistance."}];
             return;
         }
         NSString *usedProvider = self.assistant.providerLabel;
-        [self.assistant request:data window:self.window completion:^(NSString *output, NSString *error) {
-            [self call:@"answer" value:@{@"provider":usedProvider,@"output":output ?: @"",@"error":error ?: @""}];
+        [self.assistant request:payload window:self.window completion:^(NSString *output, NSString *error) {
+            [self call:@"answer" value:@{@"requestID":requestID,@"provider":usedProvider,@"output":output ?: @"",@"error":error ?: @""}];
         }];
     } else if ([type isEqual:@"export"]) {
         if ([data[@"format"] isEqual:@"copy"]) {

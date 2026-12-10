@@ -38,6 +38,44 @@ function select(parent, options, value, label, change) {
   s.onchange = () => change(s.value);
   return s;
 }
+function cleanup(parent,el,title) {
+  let previous;
+  const control=button(parent,"clean up",()=>{
+    if (previous===undefined) {
+      if (!el.value) return;
+      previous=el.value;
+      el.value="";
+    } else {
+      if (el.value) return;
+      el.value=previous;
+      previous=undefined;
+    }
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+  },"link");
+  const refresh=()=>{
+    if (el.value) previous=undefined;
+    control.textContent=previous===undefined ? "clean up" : "undo clean up";
+    control.setAttribute("aria-label",control.textContent+" · "+title);
+    control.disabled=previous===undefined && !el.value;
+  };
+  el.addEventListener("input",refresh);
+  refresh();
+  return control;
+}
+function fieldControls(parent,label,el,title) {
+  const controls=line(parent);
+  const clear=cleanup(controls,el,title);
+  const toggle=button(controls,"hide text box",()=>{
+    label.hidden=!label.hidden;
+    clear.hidden=label.hidden;
+    toggle.textContent=label.hidden ? "restore text box" : "hide text box";
+    toggle.setAttribute("aria-label",toggle.textContent+" · "+title);
+    notice.hidden=!label.hidden;
+  },"link");
+  toggle.setAttribute("aria-label","hide text box · "+title);
+  const notice=node(controls,"small",title+" hidden · content is kept and still used."+(title==="your assessment" || title==="evidence location" ? " remove the question to exclude its assessment from reports." : ""));
+  notice.hidden=true;
+}
 function field(parent,title,obj,key,rows=3,placeholder="",onEdit) {
   const label = node(parent,"label",title);
   const el = node(label,rows ? "textarea" : "input");
@@ -45,6 +83,7 @@ function field(parent,title,obj,key,rows=3,placeholder="",onEdit) {
   if (rows) el.rows = rows;
   el.placeholder = placeholder;
   el.oninput = () => {obj[key] = el.value; onEdit?.(); save()};
+  fieldControls(parent,label,el,title);
   return el;
 }
 function check(parent,title,obj,key,change) {
@@ -82,9 +121,10 @@ function start(data) {
   window.scrollTo(0,0);
   draft.notes ||= {};
   draft.reports ||= {author:{},editor:{}};
-  for (const item of Object.values(draft.reports)) neutralizeDisclosure(item);
   draft.custom ||= {};
   draft.designs ||= {};
+  draft.hidden ||= {};
+  for (const item of Object.values(draft.reports)) neutralizeDisclosure(item);
   // A reopened, restored or imported draft can never grant permission.
   draft.privacy = "strict";
   draft.policy = "off";
@@ -113,12 +153,39 @@ function openLink(parent,label,url) {
   const b = button(parent,label,()=>send("link",{url}),"link");
   b.title = url;
 }
+function questionsFor(m) {
+  return m.questions.concat(draft.custom[m.id] || []);
+}
+function activeDesign(m) {return m.id==="core" || draft.designs[m.id]===true}
+function changePlan(restore) {
+  if (busy) return notify("finish the current request first.");
+  const current={designs:draft.designs,custom:draft.custom,notes:draft.notes,hidden:draft.hidden};
+  const next=restore ? draft.previousPlan : {designs:{},custom:{},notes:{},hidden:{}};
+  if (!next) return;
+  for (const target of Object.keys(audiences)) {
+    const item=draft.reports[target];
+    if (item.text && item.basedOn===undefined) item.basedOn=snapshot(target);
+  }
+  draft.previousPlan=current;
+  for (const key of Object.keys(current)) draft[key]=next[key];
+  moduleID="core";
+  save();draw();
+}
 function review() {
   const box = card();
   const head = line(box,"between");
   node(head,"h2","review plan");
   const progress = node(head,"small");
-  const chosen = window.methods.filter(m => m.id === "core" || draft.designs[m.id]);
+  const options=node(box,"details");
+  node(options,"summary","reset or recover plan");
+  hint(options,"reset starts with the default questions and blank assessments. reports, evidence links and settings stay in place. the last plan can be restored. resetting again replaces that recovery copy.");
+  button(options,"reset review plan",()=>{
+    const confirm=line(options);
+    button(confirm,"confirm reset",()=>changePlan(false));
+    button(confirm,"cancel",draw);
+  }).disabled=busy;
+  if (draft.previousPlan) button(options,"swap with previous plan",()=>changePlan(true)).disabled=busy;
+  const chosen = window.methods.filter(activeDesign);
   if (!chosen.some(m=>m.id===moduleID)) moduleID = "core";
   const details = node(box,"details");
   node(details,"summary",chosen.length===1 ? "choose study designs" : "change study designs");
@@ -130,19 +197,20 @@ function review() {
       renderQuestions();
     });
   }
+  field(box,"translation target",draft,"language",0,"English");
   const modules = line(box,"flow");
   const body = node(main,"div");
   function renderQuestions() {
     const current = window.methods.find(design=>design.id===moduleID) || window.methods[0];
     modules.replaceChildren();
     body.replaceChildren();
-    const active = window.methods.filter(m=>m.id==="core" || draft.designs[m.id]);
+    const active = window.methods.filter(activeDesign);
     for (const m of active) {
       button(modules,m.label,()=>{moduleID=m.id;renderQuestions()},moduleID===m.id?"primary":"");
     }
     const m = current;
-    const extraQuestions = draft.custom[current.id];
-    const questions = current.questions.concat(Array.isArray(extraQuestions) ? extraQuestions : []);
+    const all = questionsFor(m);
+    const questions = all.filter(q=>!draft.hidden[m.id+"|"+q.ask]);
     const update = ()=>progress.textContent = questions.filter(q=>draft.notes[m.id+"|"+q.ask]?.text?.trim()).length+" of "+questions.length+" answered";
     update();
     const refs = node(body,"section");
@@ -151,6 +219,14 @@ function review() {
     for (const source of m.sources) openLink(links,source.label,source.url);
     hint(refs,"use these prompts to guide your judgment. search the selected pdf or check the evidence tab for page references.");
     button(refs,busy?"working…":"suggest more questions with ai",()=>ask("guide",m.label),"link").disabled=busy;
+    if (questions.length!==all.length) {
+      const removed=node(body,"details");
+      node(removed,"summary","removed questions · "+(all.length-questions.length));
+      for (const q of all.filter(q=>draft.hidden[m.id+"|"+q.ask])) {
+        node(removed,"p",q.ask);
+        button(removed,"restore question",()=>{delete draft.hidden[m.id+"|"+q.ask];save();renderQuestions()});
+      }
+    }
     for (const q of questions) {
       const row = node(body,"section");
       const key = m.id+"|"+q.ask;
@@ -161,17 +237,36 @@ function review() {
       const changed = () => { draft.notes[key]=note; update() };
       field(row,"evidence location",note,"location",0,"page, table, supplement or registry entry",changed);
       field(row,"your assessment",note,"text",3,"what did you find? what matters, and why?",changed);
-      const route = select(line(row,"flow"),routes,note.route,"use assessment as",v=>{note.route=v;draft.notes[key]=note;save()});
+      const route = select(line(row,"flow"),routes,note.route,"use assessment as",v=>{note.route=v;draft.notes[key]=note;save();if (note.original!==undefined) renderQuestions()});
       route.title = "choose where this assessment belongs";
-
+      const actions=line(row,"flow");
+      for (const [mode,label] of [["translate-only","translate only"],["translate","translate and polish"]]) {
+        button(actions,label,()=>ask(mode,note.text||"",key)).disabled=busy;
+      }
+      if (note.original!==undefined) {
+        const original=node(row,"details");
+        node(original,"summary","pre-edit assessment");
+        node(original,"div",note.original,"result");
+        if (note.originalRoute===note.route) button(original,"restore assessment",()=>{
+          if (note.originalRoute!==note.route) return notify("the audience changed. check the original privately.");
+          note.text=note.original;note.operations=note.originalOperations||[];
+          delete note.original;delete note.originalOperations;delete note.originalRoute;save();renderQuestions();
+        });
+        else hint(original,"read only · the audience has changed.");
+      }
+      button(actions,"remove question",()=>{
+        draft.hidden[key]=true;
+        save();renderQuestions();notify("question removed. recover it with its notes under removed questions.");
+      },"link");
     }
     const extra = node(body,"section");
     const custom = node(extra,"input");
     custom.placeholder = "add a review question";
     custom.setAttribute("aria-label","your own question");
+    fieldControls(extra,custom,custom,"your own question");
     button(line(extra,"flow"),"add question",()=>{
       const ask=custom.value.trim();
-      if (!ask || questions.some(q=>q.ask===ask)) return;
+      if (!ask || all.some(q=>q.ask===ask)) return notify("enter a new question or restore it from removed questions.");
       (draft.custom[m.id] ||= []).push({ask});
       save();renderQuestions();
     });
@@ -216,30 +311,59 @@ function evidence() {
   }
   field(refs,"private verification notes",draft,"checks",5,"dates, deviations, access restrictions and unresolved questions");
 }
+// A note is eligible only when its question still belongs to the active plan.
+function entries(target) {
+  const result=[];
+  const seen=new Set();
+  for (const design of window.methods.filter(activeDesign)) {
+    for (const q of questionsFor(design)) {
+      const key=design.id+"|"+q.ask;
+      const note=draft.notes[key];
+      if (!note?.text?.trim() || draft.hidden[key] || seen.has(key)) continue;
+      const route=note.route;
+      if (!Object.hasOwn(routes,route)) continue;
+      const to=route==="editor" ? "editor" : route==="private" ? "private" : "author";
+      if (target!==to) continue;
+      seen.add(key);
+      result.push({key,question:q.ask,location:note.location||"",text:note.text,route});
+    }
+  }
+  return result;
+}
+function snapshot(target=audience) {
+  return JSON.stringify(entries(target).map(n=>[n,draft.notes[n.key].operations||[]]));
+}
 function compose(target=audience) {
   const groups = {strength:"Strengths",major:"Major comments",minor:"Minor comments",editor:"Confidential comments to the editor"};
   const result = [];
+  const selected=entries(target);
   for (const [key,label] of Object.entries(groups)) {
-    if ((key==="editor") !== (target==="editor")) continue;
-    const notes = Object.values(draft.notes).filter(n=>n.route===key && n.text?.trim());
-    if (notes.length) result.push(label+"\n"+notes.map((n,i)=>(i+1)+". "+(n.location?.trim()?n.location.trim()+" — ":"")+n.text.trim()).join("\n\n"));
+    const notes=selected.filter(n=>n.route===key);
+    if (notes.length) result.push(label+"\n"+notes.map((n,i)=>(i+1)+". "+(n.location.trim()?n.location.trim()+" — ":"")+n.text.trim()).join("\n\n"));
   }
   return result.join("\n\n");
 }
-// Model names may contain usernames or private organization identifiers.
+const provenance="Prepared by a human reviewer using Referee (https://github.com/mehmet-bicakci/referee).";
+const actionsUsed={"translate-only":"translation",translate:"translation and language editing",polish:"language editing",
+  synthesize:"drafting from reviewer assessments in the selected language",guide:"methodological guidance"};
+function operations(item) {
+  if (Array.isArray(item.operations)) return item.operations;
+  if (item.assistance) return [/^translation/i.test(item.assistance) ? "translate" : "polish"];
+  return [];
+}
+function noteOperations(target) {
+  return [...new Set(entries(target).flatMap(n=>operations(draft.notes[n.key])))];
+}
 function disclosureText(item) {
-  const uses = [];
-  if (draft.guidance) uses.push("methodological guidance");
-  if (item.assistance) uses.push(/^translation/i.test(item.assistance) ? "translation and language editing" : "language editing");
-  if (!uses.length) return "";
-  return "Reviewed by a human mind with the help of AI for "+uses.join(" and ")+". All assessments and final decisions about this report are my own.";
+  const used=new Set(operations(item));
+  if (draft.guidance) used.add("guide");
+  const labels=[...used].filter(k=>Object.hasOwn(actionsUsed,k)).map(k=>actionsUsed[k]);
+  return provenance+(labels.length ? " AI assistance was used for "+labels.join(", ")+".": "");
 }
 function neutralizeDisclosure(item) {
-  const text = disclosureText(item);
-  if (!text) return;
-  // Preserve custom statements and whether the reviewer chose to append one.
-  if (item.generated && item.disclosure===item.generated) item.disclosure=text;
-  item.generated=text;
+  // Retain user-written additions, keeping provenance separate from editable text.
+  if (item.disclosure===undefined || item.disclosure===item.generated) item.disclosure="";
+  item.generated=disclosureText(item);
 }
 function identityWarnings(text, target) {
   const patterns = [
@@ -250,25 +374,25 @@ function identityWarnings(text, target) {
     ["possible name", /(?:^|\s)\p{Lu}[\p{L}’'-]+[ \t]+\p{Lu}[\p{L}’'-]+(?:[.,]|\s|$)/u],
     ["affiliation", /\b(?:university|department|institute|faculty|laboratory|college|hospital|affiliation|universität|université|üniversitesi)/i]
   ];
-  const flags=patterns.filter(([,pattern])=>pattern.test(text)).map(([label])=>label);
+  const flags=patterns.filter(([,pattern])=>pattern.test(text.replace(provenance,""))).map(([label])=>label);
   const notes=Object.values(draft.notes);
   if (notes.some(n=>n.location?.trim() && text.includes(n.location.trim()))) flags.push("evidence location");
   if (notes.some(n=>(n.route==="private" || (n.route==="editor")!==(target==="editor")) &&
       n.text?.trim() && text.includes(n.text.trim()))) flags.push("possible private or other-audience wording");
-  if (draft.reports[target].basedOn===undefined) flags.push("report without a verified outline");
+  if (draft.reports[target] && draft.reports[target].basedOn===undefined) flags.push("report without a verified outline");
   return flags;
 }
 function stale(item) {
-  return item.basedOn!==undefined && item.basedOn!==compose();
+  return !!item.text && item.basedOn!==undefined && item.basedOn!==snapshot();
 }
 // Bind approval to one action and the exact text. Never store a waiver.
-function checkReport(action, text, proceed) {
-  const target=audience, item=draft.reports[target], outline=compose();
-  if (stale(item)) return notify("review the changed notes before continuing.");
+function checkReport(action, text, proceed, target=audience, single=false) {
+  const item=draft.reports[target], outline=snapshot(target);
+  if (!single && stale(item)) return notify("review the changed notes before continuing.");
   const flags=identityWarnings(text,target);
   const dialog=node(document.body,"dialog");
   dialog.style.cssText="max-width:min(620px,85vw);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px";
-  node(dialog,"h2","check anonymity · "+audiences[target]);
+  node(dialog,"h2","check anonymity · "+(audiences[target]||"private assessment"));
   node(dialog,"strong",action);
   if (flags.length) node(dialog,"p","check these possible matches · "+flags.join(", "));
   hint(dialog,"check names, signatures, affiliations, self-citations, links, evidence locations and confidential comments. this check can miss identifying details in any language. return to edit, or continue if the text is appropriate for this destination.");
@@ -281,7 +405,7 @@ function checkReport(action, text, proceed) {
   button(controls,"checked · continue",()=>{
     if (closed) return;
     close();
-    if (audience!==target || draft.reports[target]!==item || compose()!==outline || stale(item))
+    if (snapshot(target)!==outline || (!single && (audience!==target || draft.reports[target]!==item || stale(item))))
       return notify("the report or its audience changed. check again.");
     proceed();
   });
@@ -290,9 +414,9 @@ function checkReport(action, text, proceed) {
 function report() {
   const head = card();
   select(head,audiences,audience,"report audience",v=>{audience=v;draw()}).className="wide";
-  hint(head,"only assessments assigned to this audience enter the outline. check notes from any designs you deselected.");
+  hint(head,"only visible assessments assigned to this audience enter the outline. removed questions and deselected designs are excluded.");
   const item = draft.reports[audience];
-  const outline = compose();
+  const outline = compose(), stamp=snapshot();
   const outdated = stale(item) && !!item.text;
   if (outdated) {
     node(head,"strong","notes have changed since assembly. check the report for text you moved or removed.");
@@ -304,14 +428,14 @@ function report() {
   const box = card("your report");
   const newReport=!item.text;
   const text = field(box,audiences[audience],item,"text",11,"write here or assemble your selected assessments",()=>{
-    if (newReport) item.basedOn=outline;
+    if (newReport) item.basedOn=stamp;
   });
   const actions = line(box);
   if (outdated) {
     const before=item.text;
     const revised=button(actions,"confirm revised report",()=>{
-      if (!item.text?.trim() || item.text===before || compose()!==outline) return;
-      item.basedOn=outline;
+      if (!item.text?.trim() || item.text===before || snapshot()!==stamp) return;
+      item.basedOn=stamp;
       delete item.originalBasedOn;
       save();draw();
     });
@@ -319,9 +443,10 @@ function report() {
     text.addEventListener("input",()=>{revised.disabled=!text.value.trim() || text.value===before});
   }
   function assemble(){
-    if (compose()!==outline) return draw();
+    if (snapshot()!==stamp) return draw();
     item.text=outline;
-    item.basedOn=outline;
+    item.operations=noteOperations(audience);
+    item.basedOn=stamp;
     delete item.originalBasedOn;
     save();draw();
   }
@@ -333,31 +458,37 @@ function report() {
       button(actions,"cancel",draw);
     } else assemble();
   });
-  const ai = card("language and editing");
+  const ai = card("drafting and language");
+  button(ai,"draft report from assessments",()=>ask("synthesize",text.value)).disabled=busy;
+  hint(ai,"draft connected paragraphs in the target language using only the selected questions, evidence locations and your assessments. verify every claim before replacing your report.");
   node(ai,"small",provider==="off" ? "ai is off · choose a provider in settings" : "using "+provider);
   if (provider.startsWith("chatgpt plan")) openLink(line(ai),"manage usage","https://chatgpt.com/settings/usage");
   field(ai,"translation target",draft,"language",0,"English");
   const edit = line(ai);
   button(edit,"polish in original language",()=>ask("polish",text.value)).disabled=busy;
+  button(edit,"translate only",()=>ask("translate-only",text.value)).disabled=busy;
   button(edit,"translate and polish",()=>ask("translate",text.value)).disabled=busy;
-  hint(ai,"only this report goes to the selected provider after you confirm. review every suggested change against your original.");
+  hint(ai,"editing sends this report after confirmation. review every suggested change against your original.");
   if (item.original !== undefined) {
     const original = node(ai,"details");
     node(original,"summary","view pre-edit report");
     node(original,"div",item.original,"result");
     // Older backups have no snapshot binding. Keep them readable, never silently restore.
-    if (item.originalBasedOn===outline && item.basedOn===outline) {
+    if (item.originalBasedOn===stamp && item.basedOn===stamp) {
       button(original,"restore pre-edit report",()=>{
-        if (stale(item) || item.originalBasedOn!==compose()) return notify("the original no longer matches these notes.");
-        item.text=item.original;save();draw();
+        if (stale(item) || item.originalBasedOn!==snapshot()) return notify("the original no longer matches these notes.");
+        item.text=item.original;item.operations=item.originalOperations||operations(item);save();draw();
       });
     } else hint(original,"read only · this version may include text now assigned elsewhere.");
   }
   const out = card("final copy");
-  const disclosure = field(out,"disclosure for this audience",item,"disclosure",3,"record any assistance accurately, following the journal’s instructions");
-  check(out,"append disclosure to the report",item,"append",()=>setTimeout(preview));
+  neutralizeDisclosure(item);
+  const automatic=disclosureText(item);
+  item.append ??= true;
+  const disclosure=field(out,"additional disclosure for this audience",item,"disclosure",3,"add journal-specific details as needed");
+  check(out,"include additional disclosure",item,"append",preview);
   const result = node(out,"div","","result flow");
-  const finalText = ()=>text.value.trim()+(item.append && disclosure.value.trim() ? "\n\n"+disclosure.value.trim():"");
+  const finalText = ()=>[text.value.trim(),automatic,item.append ? disclosure.value.trim() : ""].filter(Boolean).join("\n\n");
   function preview(){result.textContent=finalText()}
   preview();
   text.addEventListener("input",preview);
@@ -386,7 +517,7 @@ function policyReady(mode) {
   const today = Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
   return day.getTime() <= today && day.toISOString().slice(0,10) === date &&
     typeof draft.policySource === "string" && !!draft.policySource.trim() &&
-    ["guide","polish","translate"].includes(mode) && draft.permissions?.[mode] === true;
+    Object.hasOwn(actionsUsed,mode) && draft.permissions?.[mode] === true;
 }
 function settings() {
   const box = card("confidentiality for this review");
@@ -408,7 +539,9 @@ function settings() {
     hint(box,"check the journal’s rules for this review, including local ai. enter the source and date above. select only permitted uses. each request still requires confirmation.");
     check(box,"generic design questions",draft.permissions,"guide");
     check(box,"polish a report",draft.permissions,"polish");
-    check(box,"translate and polish a report",draft.permissions,"translate");
+    check(box,"translate only · assessment or report",draft.permissions,"translate-only");
+    check(box,"translate and polish · assessment or report",draft.permissions,"translate");
+    check(box,"draft from routed assessments and questions",draft.permissions,"synthesize");
     hint(box,draft.privacy==="local" ? "verify the local service is trusted and cloud forwarding is disabled. model installation may require a download." :
       "only use an approved service. report text can contain confidential material. never send manuscript excerpts.");
   }
@@ -417,7 +550,7 @@ function settings() {
   openLink(links,"mdpi","https://www.mdpi.com/reviewers");
   const connection = card("ai connection");
   node(connection,"p",provider);
-  hint(connection,"guidance sends the design label. editing sends your selected report. the manuscript, attachments and private fields stay local.");
+  hint(connection,"guidance sends the design label. editing sends a selected report or one assessment with its question and location, including a private note only if explicitly selected. drafting sends the routed assessments, questions and locations for one audience.");
   const choices = line(connection);
   function connect(action) {
     notify(action==="plan" ? "complete sign-in in your browser or choose a saved account…" : "checking connection…");
@@ -458,45 +591,72 @@ function externalChanged(value) {
   if (page==="settings") draw();
 }
 function configured(label) {if (provider===label) return; provider=label;if(page==="settings")draw()}
-function ask(mode,text) {
+let requestNumber=0;
+function stillCurrent(req) {
+  if (req.session!==draft || req.provider!==provider || req.language!==draft.language || !policyReady(req.mode)) return false;
+  if (req.scope==="guide") return window.methods.some(m=>m.id===req.moduleID && activeDesign(m));
+  if (snapshot(req.audience)!==req.outline) return false;
+  if (req.scope==="assessment") return draft.notes[req.key]===req.item;
+  return draft.reports[req.audience]===req.item && (req.item.text||"")===req.text;
+}
+function ask(mode,text,key) {
   if (busy) return;
-  const item=draft.reports[audience];
-  if(mode!=="guide" && (stale(item) || text!==item.text))
-    return notify("check the changed notes before requesting an edit.");
+  const guide=mode==="guide", synthesis=mode==="synthesize";
+  const scope=guide ? "guide" : key ? "assessment" : "report";
   if (!policyReady(mode)) {
     openPage("settings");notify("check the mode, provider, policy source, date and permission for this action in settings.");return;
   }
-  if (!text.trim()) return notify("write your report before requesting an edit.");
-  if (mode==="translate" && !draft.language.trim()) return notify("choose a target language.");
-  const selected=provider, language=draft.language;
+  const item=key ? draft.notes[key] : draft.reports[audience];
+  const target=!key ? audience : item?.route==="private" ? "private" : item?.route==="editor" ? "editor" : "author";
+  const fields={};
+  if (key) {
+    const entry=entries(target).find(n=>n.key===key);
+    if (!entry || entry.text!==text || !["translate-only","translate"].includes(mode))
+      return notify("write an assessment before requesting translation.");
+    Object.assign(fields,entry);
+  } else if (!guide) {
+    if ((stale(item) && item.text) || text!==(item.text||""))
+      return notify("check the changed notes before requesting an edit.");
+    if (synthesis) {
+      fields.assessments=entries(target);
+      if (!fields.assessments.length) return notify("route at least one current assessment to this audience.");
+    }
+  }
+  if (!synthesis && !text.trim()) return notify("write your report before requesting an edit.");
+  if (["translate-only","translate","synthesize"].includes(mode) && !draft.language.trim()) return notify("choose a target language.");
+  const payload={mode,scope,text,audience:target,language:draft.language,policy:mode,privacy:draft.privacy,provider,
+    requestID:String(++requestNumber),...fields};
+  const req={...payload,session:draft,item,moduleID,outline:guide ? null : snapshot(target)};
   function request(){
-    if (busy || !policyReady(mode) || selected!==provider || language!==draft.language || (mode!=="guide" && item.text!==text))
-      return notify("the report, permission or provider changed. check again.");
-    pending = {mode,text,audience,moduleID,provider,language,outline:mode==="guide" ? null : compose()};
+    if (busy || !stillCurrent(req)) return notify("the text, permission or provider changed. check again.");
+    pending=req;
     busy=true;
     notify("waiting for ai response…");
-    send("request",{mode,text,audience,language,policy:mode,privacy:draft.privacy,provider:selected});
+    send("request",payload);
   }
-  if (mode==="guide") request();
-  else checkReport(mode==="translate" ? "translate and polish with ai" : "polish with ai",text,request);
+  if (guide) return request();
+  const preview=key ? [fields] : fields.assessments;
+  const content=preview ? preview.map(n=>[n.question,n.location,n.text].filter(Boolean).join("\n")).join("\n\n") : text;
+  checkReport(actionsUsed[mode]+" · "+scope,content,request,target,!!key);
 }
 function answer(data) {
-  busy=false;
   const req=pending;
+  if (!req || req.requestID!==data.requestID) return;
+  busy=false;
   pending=null;
-  if (!req) return;
-  if (data.provider) req.provider = data.provider;
-  if (data.error) {draw();notify(data.error);return}
-  const guidance = req.mode==="guide";
-  const operation = guidance ? "methodological guidance" : req.mode==="translate" ? "translation into "+req.language+" and language editing" : "language editing";
-  draft.use.push(new Date().toLocaleString()+" · "+req.provider+" · "+operation+" · "+(guidance?req.text:req.audience));
+  if (data.error || !data.output?.trim() || (data.provider && data.provider!==req.provider)){
+    draw();notify(data.error||"the result was empty or the provider changed.");return;
+  }
+  const guidance = req.scope==="guide";
+  const assessment = req.scope==="assessment";
+  draft.use.push(new Date().toLocaleString()+" · "+req.provider+" · "+actionsUsed[req.mode]+" · "+(guidance?req.text:req.scope+" · "+req.audience));
   save();
   const dialog=node(document.body,"dialog");
   dialog.style.cssText="max-width:90%;width:620px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px";
-  node(dialog,"h2",guidance?"suggested questions":"check the proposed "+audiences[req.audience]);
+  node(dialog,"h2",guidance?"suggested questions":assessment?"check the proposed assessment":"check the proposed "+audiences[req.audience]);
   if(!guidance) {
     const details=node(dialog,"details");
-    node(details,"summary","original report");
+    node(details,"summary",assessment?"original assessment":"original report");
     node(details,"div",req.text,"result");
   }
   let questions=[];
@@ -520,41 +680,43 @@ function answer(data) {
     }
   } else node(dialog,"div",data.output,"result");
   const actions=line(dialog,"flow");
-  const close=()=>{dialog.close();dialog.remove();draw();notify("")};
+  let closed=false;
+  const close=()=>{closed=true;dialog.close();dialog.remove();draw();notify("")};
   button(actions,"dismiss",close);
   dialog.oncancel=e=>{e.preventDefault();close()};
   if (guidance && !questions.length) {
     hint(dialog,"the response format could not be imported. copy individual questions into review.");
   } else {
     const accept=button(actions,guidance?"add selected questions":"accept edited copy",()=>{
+      if (closed) return;
+      if (!stillCurrent(req)) {
+        hint(dialog,"the assessment, report, plan or permission changed. dismiss this suggestion and check the current text.");return;
+      }
       if (guidance) {
         const list=draft.custom[req.moduleID] ||= [];
-        for (const q of questions.filter((_,i)=>choices[i].checked)) if(!list.some(old=>old.ask===q.ask)) list.push({ask:q.ask,where:q.where,find:q.find});
+        const design=window.methods.find(m=>m.id===req.moduleID);
+        for (const q of questions.filter((_,i)=>choices[i].checked))
+          if(!questionsFor(design).some(old=>old.ask===q.ask)) list.push({ask:q.ask,where:q.where,find:q.find});
         draft.guidance=true;
         moduleID=req.moduleID;
         page="review";
       } else {
-        const item=draft.reports[req.audience];
-        if (item.text!==req.text || compose(req.audience)!==req.outline) {
-          hint(dialog,"report or notes changed. dismiss this suggestion and review the current report.");return;
-        }
+        const item=req.item;
         item.original=req.text;
-        item.originalBasedOn=item.basedOn=req.outline;
+        item.originalOperations=operations(item);
         item.text=data.output;
-        item.assistance=req.mode==="translate" ? "translation and language editing" : "language editing";
-        audience=req.audience;
-        page="report";
-      }
-      for(const report of Object.values(draft.reports)){
-        const statement=disclosureText(report);
-        if (!statement) continue;
-        if (!report.disclosure || report.disclosure===report.generated) {
-          report.disclosure=statement;
-          report.append=true;
+        const used=req.mode==="synthesize" ? noteOperations(req.audience) : operations(item);
+        item.operations=[...new Set([...used,req.mode])];
+        if (assessment) {
+          item.originalRoute=item.route;
+          page="review";moduleID=req.moduleID;
+        } else {
+          item.originalBasedOn=item.basedOn=req.outline;
+          audience=req.audience;page="report";
         }
-        report.generated=statement;
       }
-      save();close();window.scrollTo(0,0);
+      for(const report of Object.values(draft.reports)) neutralizeDisclosure(report);
+      save();close();if (!assessment) window.scrollTo(0,0);
     },"primary");
     if(guidance) {
       accept.disabled=true;
@@ -569,16 +731,21 @@ function answer(data) {
 function validateImport(next) {
   const record = value => value && typeof value==="object" && !Array.isArray(value);
   const optionalText = value => value===undefined || typeof value==="string";
-  const valid = record(next) && record(next.reports) && record(next.notes) &&
-    record(next.custom) && record(next.designs) && Array.isArray(next.use) &&
+  const validOps=arr=>arr===undefined || (Array.isArray(arr) && arr.every(k=>typeof k==="string" && Object.hasOwn(actionsUsed,k)));
+  const validEdits=item=>record(item) && optionalText(item.text) && optionalText(item.original) &&
+    validOps(item.operations) && validOps(item.originalOperations);
+  const validPlan=plan=>record(plan) && record(plan.notes) && record(plan.custom) && record(plan.designs) &&
+    (plan.hidden===undefined || (record(plan.hidden) && Object.values(plan.hidden).every(v=>typeof v==="boolean"))) &&
+    Object.values(plan.notes).every(n=>validEdits(n) && Object.hasOwn(routes,n.route) && optionalText(n.location)) &&
+    Object.values(plan.custom).every(list=>Array.isArray(list) && list.every(q=>
+      record(q) && typeof q.ask==="string" && optionalText(q.find) && optionalText(q.where)));
+  const valid = validPlan(next) && record(next.reports) && Array.isArray(next.use) &&
+    (next.previousPlan===undefined || (validPlan(next.previousPlan) && record(next.previousPlan.hidden))) &&
     next.use.every(v=>typeof v==="string") && optionalText(next.language) &&
     ["author","editor"].every(id=>{
       const item=next.reports[id];
-      return record(item) && ["text","basedOn","original","originalBasedOn","disclosure","generated","assistance"].every(k=>optionalText(item[k]));
-    }) && Object.values(next.notes).every(n=>record(n) && Object.hasOwn(routes,n.route) &&
-      optionalText(n.text) && optionalText(n.location)) &&
-    Object.values(next.custom).every(list=>Array.isArray(list) && list.every(q=>
-      record(q) && typeof q.ask==="string" && optionalText(q.find) && optionalText(q.where)));
+      return validEdits(item) && ["basedOn","originalBasedOn","disclosure","generated","assistance"].every(k=>optionalText(item[k]));
+    });
   if (!valid) return notify("this backup has an invalid draft format.");
   send("validated",{draft:next});
 }

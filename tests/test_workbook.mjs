@@ -19,9 +19,12 @@ class Node {
     checked = false;
     textContent = '';
     dataset = {};
-    parentElement = {};
+    focus() {}
+    setAttribute(name, value) { this[name] = value; }
+    dispatchEvent(event) { this.listeners[event.type]?.(event); }
+    insertBefore(item) { this.append(item); }
     addEventListener(name, handler) { this.listeners[name] = handler; }
-    append(...items) { this.children.push(...items); }
+    append(...items) { for (const item of items) item.parentElement = this; this.children.push(...items); }
     replaceChildren(...items) { this.children = items; }
     click() { return this.listeners.click?.(); }
     remove() {}
@@ -30,6 +33,13 @@ class Node {
 function workbook(initial = null, settings = {}) {
     const ids = new Map();
     const fields = new Map(spec.map(([name, type]) => [name, Object.assign(new Node(), { type, dataset: { field: name } })]));
+    for (const [name, field] of fields) {
+        const label = new Node();
+        label.textContent = name;
+        field.tagName = name === "study_design" ? "SELECT" : "TEXTAREA";
+        label.append(field);
+        new Node().append(label);
+    }
     const storage = settings.storage ?? new Map(initial === null ? [] : [[key, initial]]);
     const downloads = [];
     const clipboard = [];
@@ -57,7 +67,7 @@ function workbook(initial = null, settings = {}) {
     };
     const windowEvents = new Node();
     const context = vm.createContext({
-        document, Blob, TextEncoder, TextDecoder, crypto: settings.noCrypto ? undefined : webcrypto,
+        document, Blob, Event, TextEncoder, TextDecoder, crypto: settings.noCrypto ? undefined : webcrypto,
         location: { hash: settings.hash || '' }, confirm: settings.confirm ?? (() => true),
         navigator: { clipboard: { async writeText(text) { clipboard.push(text); } } },
         window: {
@@ -84,7 +94,7 @@ function workbook(initial = null, settings = {}) {
     });
     vm.runInContext(script, context);
     return {
-        controls: byId, clipboard, printed, downloads,
+        tools: name => fields.get(name).parentElement.parentElement.children[1].children, controls: byId, clipboard, printed, downloads,
         notifyStorage(name = key) { windowEvents.listeners.storage({ key: name, storageArea: browserStorage }); },
         selectAudience(audience) {
             const control = byId('submission-audience');
@@ -207,12 +217,13 @@ for (const [audience, text, excluded, filename] of [
     ['editor', editor, authors, 'review-confidential-comments-to-editor.docx'],
 ]) {
     submission.selectAudience(audience);
-    assert.equal(submission.controls('submission-text').textContent, text);
+    const credited = text + '\n\nReview prepared via Referee (GitHub: https://github.com/mehmet-bicakci/referee).';
+    assert.equal(submission.controls('submission-text').textContent, credited);
     await submission.controls('copy-submission').click();
     submission.controls('print-submission').click();
-    assert.equal(submission.clipboard.at(-1), text);
+    assert.equal(submission.clipboard.at(-1), credited);
     const printed = submission.printed.at(-1);
-    assert.equal(printed.text, printed.title + '\n' + text);
+    assert.equal(printed.text, printed.title + '\n' + credited);
     assert.equal(printed.title, audience === 'authors' ? 'Comments to the Authors' : 'Confidential Comments to the Editor');
     submission.controls('export-docx').click();
     const [downloadName, blob] = submission.downloads.at(-1);
@@ -246,6 +257,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
 `], { input: Buffer.from(await blob.arrayBuffer()), encoding: 'utf8', timeout: 5000 });
     assert.equal(checked.status, 0, checked.stderr);
     assert.ok(checked.stdout.includes(text));
+    assert.ok(checked.stdout.includes('Review prepared via Referee (GitHub: https://github.com/mehmet-bicakci/referee).'));
     for (const privateText of [excluded, ...canaries]) assert.ok(!checked.stdout.includes(privateText));
 }
 assert.equal(submission.stored(), savedSubmission);
@@ -393,3 +405,58 @@ freshTemporary.controls('session-only').listeners.change();
 freshTemporary.set('report', 'do not save');
 assert.equal(freshTemporary.stored(), undefined);
 console.log('session-only edits, encrypted import and clearing preserve earlier browser drafts');
+
+const editable = workbook();
+for (const [name, type] of spec) {
+    if (type === 'checkbox' || name === 'study_design') continue;
+    editable.set(name, 'test ' + name);
+    const [clean, undo, toggle] = editable.tools(name);
+    clean.click();
+    assert.equal(editable.visible(name), '');
+    undo.click();
+    assert.equal(editable.visible(name), 'test ' + name);
+    toggle.click();
+    assert.match(toggle.textContent, /restore/);
+    toggle.click();
+    assert.equal(editable.visible(name), 'test ' + name);
+}
+editable.add();
+const observation = editable.controls('observations').children[0];
+for (const wrapper of [observation.children[1].children[0], ...observation.children.slice(2, -1)]) {
+    const field = wrapper.children[0].children[0];
+    const [clean, undo, toggle] = wrapper.children[1].children;
+    field.value = 'fictional passage.';
+    field.listeners.input();
+    clean.click();
+    assert.equal(field.value, '');
+    undo.click();
+    assert.equal(field.value, 'fictional passage.');
+    toggle.click();
+    assert.equal(wrapper.children[0].hidden, true);
+    toggle.click();
+    assert.equal(wrapper.children[0].hidden, false);
+}
+observation.children.at(-1).children[0].click();
+const assembled = editable.visible('report');
+assert.match(assembled, /^test report\n\nfictional passage\./);
+assert.equal(editable.visible('editor_note'), 'test editor_note');
+editable.controls('reset-plan').click();
+assert.equal(editable.visible('methods'), '');
+assert.equal(editable.visible('report'), assembled);
+assert.equal(editable.visible('editor_note'), 'test editor_note');
+assert.equal(editable.visible('disclosure'), 'test disclosure');
+assert.equal(JSON.parse(editable.stored()).observations.length, 0);
+const reopened = workbook(editable.stored());
+reopened.set('methods', 'new notes');
+reopened.controls('restore-plan').click();
+assert.equal(reopened.visible('methods'), 'test methods');
+assert.equal(JSON.parse(reopened.stored()).observations[0].locator, 'fictional passage.');
+reopened.controls('restore-plan').click();
+assert.equal(reopened.visible('methods'), 'new notes');
+for (const settings of [{writeBlocked:true}, {confirm:()=>false}]) {
+    const blocked = workbook(editable.stored(), settings);
+    const priorPlan = blocked.contents();
+    blocked.controls('restore-plan').click();
+    assert.equal(blocked.contents(), priorPlan);
+}
+console.log('field cleanup, visibility, observations, author assembly and reversible plan reset passed');

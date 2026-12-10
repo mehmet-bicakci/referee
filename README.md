@@ -5,13 +5,13 @@ A local workspace for academic peer review. Track deadlines, read manuscripts al
 ## What you can do
 
 - Organize manuscripts, supplements and review records in a searchable index.
-- Combine study-specific checklists and record evidence as you read.
+- Combine study-specific checklists, clear or remove fields with undo, and reset your review plan.
 - Review comments for identifying details before exporting to Word, PDF or plain text.
-- Use optional AI assistance for methodological prompts, translation and language editing. You retain responsibility for the assessment.
+- Translate or polish one assessment at a time, then turn your selected assessments into a coherent report with optional AI assistance. You retain responsibility for the assessment.
 
 ## Try it with a fictional review
 
-On macOS or Linux, install Python 3.9 or later. Download and extract the [v1.0 source](https://github.com/mehmet-bicakci/referee/releases/tag/v1.0), then run these commands from the extracted folder.
+On macOS or Linux, install Python 3.9 or later. Download and extract the [latest source](https://github.com/mehmet-bicakci/referee/releases/latest), then run these commands from the extracted folder.
 
 ```sh
 archive=$(mktemp -d "${TMPDIR:-/tmp}/referee.XXXXXX")
@@ -33,7 +33,7 @@ zsh "Index Tools/Mac App/build-app.sh" "$archive"
 open "$archive/referee.app"
 ```
 
-Select a review and choose **Continue reviewing**. The review panel is on the left and the manuscript is on the right.
+Select a review and choose **Continue reviewing**. The review panel is on the left and the manuscript is on the right. Each response has separate translation and translation-with-editing actions. Check the original and suggested text before accepting. In Report, use **draft report from assessments** to connect selected questions and your assessments into prose. The final disclosure credits human authorship and links to Referee.
 
 ## Start a real review
 

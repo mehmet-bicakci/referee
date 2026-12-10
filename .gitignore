@@ -65,3 +65,4 @@
 !/tests/test_report_privacy.py
 !/SECURITY.md
 !/PRIVACY.md
+!/tests/test_assistance.py

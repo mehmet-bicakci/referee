@@ -5,6 +5,9 @@
 button:disabled{opacity:.55;cursor:default}
 #submission-document{border:1px solid #d2dfd9;border-radius:6px;padding:20px;margin-top:16px;background:white;color:#1b2926}
 #submission-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.field-tools{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:-6px}
+.field-tools button{background:transparent;color:#205e4b;text-decoration:underline;text-underline-offset:3px;padding:4px 0;font-size:13px}
+.field-tools button:disabled{text-decoration:none}
 #workbook-print-note{display:none}
 @media print{
   body{background:white;color:black}
@@ -41,6 +44,16 @@ button:disabled{opacity:.55;cursor:default}
   </div>
 </section>
 <form id="workbook" autocomplete="off">
+<section class="card">
+  <h2>review plan</h2>
+  <p>start a fresh first read, methods assessment, observation list and checklist. setup, both reports and disclosure stay in place.</p>
+  <div class="actions">
+    <button type="button" class="secondary" id="reset-plan">preview reset</button>
+    <button type="button" class="secondary" id="restore-plan" hidden>undo plan reset</button>
+  </div>
+  <p id="plan-status" role="status" class="muted"></p>
+  <p class="muted">clean up empties one field. undo and hidden fields are available in this tab until reload or draft replacement. hiding keeps the text in your draft and exports.</p>
+</section>
 <section class="card" id="setup"><h2>1 · setup and permission</h2><div class="grid"><label>review round or private label<input data-field="private_label" placeholder="optional; stored in your private draft"></label><label>journal policy checked on<input data-field="policy_checked_on" type="date"></label><label>policy source<input data-field="policy_source" type="url" placeholder="official journal or publisher URL"></label><label>study design<select data-field="study_design"><option value="">select the relevant branch</option><option>randomized or intervention</option><option>observational or longitudinal</option><option>psychometric or cross-cultural</option><option>systematic review or meta-analysis</option><option>qualitative</option><option>mixed methods</option><option>prediction or machine learning</option><option>other or conceptual</option></select></label></div><label>scope, expertise, conflicts and permitted assistance<textarea data-field="scope" placeholder="record the editor's remit, expertise limits, conflicts and applicable policy. obtain clarification when needed."></textarea></label></section>
 <section class="card" id="reading"><h2>2 · first read in your own words</h2><label>research question and principal claim<textarea data-field="question" placeholder="what does the paper claim, for whom, and under which conditions?"></textarea></label><label>design, population and intended inference<textarea data-field="design" placeholder="distinguish descriptive, associational, predictive and causal aims; identify the target population and estimand where applicable."></textarea></label><label>contribution and strengths<textarea data-field="strengths" placeholder="record the contribution before investigating weaknesses."></textarea></label><label>initial uncertainties to resolve<textarea data-field="uncertainties" placeholder="missing information is not proof that a procedure was omitted."></textarea></label></section>
 <section class="card" id="methods"><h2>3 · methodological examination</h2><p>follow the branch appropriate to the design. reporting checklists prompt questions; they do not establish validity or yield an overall quality score.</p><div id="design-prompt" class="notice"></div><label>methods and claim-to-evidence notes<textarea data-field="methods" placeholder="check sampling, measurement, design alignment, analysis, uncertainty, robustness and scope of conclusions. distinguish observed defects from questions requiring clarification."></textarea></label><label>ethics, transparency and access constraints<textarea data-field="ethics" placeholder="record only what you can support; data sharing may be constrained by consent, privacy or law."></textarea></label><details><summary>safe public-method learning prompt</summary><p>use a general question and a synthetic example without manuscript text, unpublished numbers, identities, figures or reviewer comments. independently check the answer against primary methodological sources.</p><pre>explain [methodological principle] for [general study design], using only public sources and a fictional example. distinguish assumptions, estimands, failure modes and uncertainty. cite primary guidance that i can verify. do not infer anything about a specific manuscript or draft a reviewer report.</pre></details></section>
@@ -53,7 +66,7 @@ button:disabled{opacity:.55;cursor:default}
     <option value="authors">comments to the authors</option>
     <option value="editor">confidential comments to the editor</option>
   </select>
-  <p>check the selected text before uploading or pasting it into the matching journal field. personal notes, observations and disclosures stay in the workbook. enter any required disclosure in the journal’s designated field.</p>
+  <p>review the tool credit in the preview. record any permitted ai use separately as required by the journal. check the selected text before uploading or pasting it into the matching journal field. only text added to the selected report and the credit are included. enter any required disclosure in the journal’s designated field.</p>
   <p id="submission-empty" class="muted"></p>
   <article id="submission-document" hidden>
     <h3 id="submission-title"></h3>
@@ -69,7 +82,7 @@ button:disabled{opacity:.55;cursor:default}
     <button type="button" id="export-docx" disabled>download word (.docx)</button>
     <button type="button" class="secondary" id="print-submission" disabled>print / save as pdf</button>
   </div>
-  <p class="muted">printing opens a separate page with only the selected comments. choose save as pdf, turn off browser headers and footers if shown, and check the saved file.</p>
+  <p class="muted">printing opens a separate page with the selected comments and tool credit. choose save as pdf, turn off browser headers and footers if shown, and check the saved file.</p>
   <p class="muted" id="submission-status" role="status"></p>
 </section>
 </main><p id="workbook-print-note">use print / save as pdf in the submission preview to print your selected comments.</p><script>
@@ -132,7 +145,7 @@ function save(allowRecoveryReplacement = false) {
   if (sessionOnly.checked) {
     state.updated_at = new Date().toISOString();
     status(sessionNotice);
-    return;
+    return true;
   }
   if (!storageIsCurrent()) return;
   if (rawStoredValue !== null && !allowRecoveryReplacement) {
@@ -151,12 +164,195 @@ function save(allowRecoveryReplacement = false) {
     lastStoredValue = payload;
     clearRecovery();
     status("draft saved in this browser. export a private backup.");
+    return true;
   }catch(error){status("browser storage could not save your edits. export this draft before closing.");}
 }
-function fieldNode(tag,label,value,onChange,choices){const box=document.createElement("label");box.textContent=label;const input=document.createElement(tag);if(choices){for(const choice of choices){const option=document.createElement("option");option.value=choice;option.textContent=choice;input.append(option);}}input.value=value||"";input.addEventListener("input",()=>{onChange(input.value);save();});box.append(input);return box;}
-function renderObservations(){const box=byId("observations");box.replaceChildren();state.observations.forEach((item,index)=>{const card=document.createElement("div");card.className="observation";const h=document.createElement("h3");h.textContent="observation "+(index+1);card.append(h);const grid=document.createElement("div");grid.className="grid";grid.append(fieldNode("input","section / table / page locator",item.locator,v=>item.locator=v),fieldNode("select","concern type",item.type,v=>item.type=v,["reporting","validity","interpretation","ethics","preference"]),fieldNode("select","severity",item.severity,v=>item.severity=v,["major","minor","optional"]));card.append(grid);for(const [name,label] of [["observation","what i observed"],["consequence","why it matters"],["remedy","proportionate requested remedy"],["uncertainty","uncertainty or clarification needed"],["resolution","my resolution after checking"]])card.append(fieldNode("textarea",label,item[name],v=>item[name]=v));const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="remove this observation";remove.addEventListener("click",()=>{if(confirm("remove this observation from the local draft?")){state.observations.splice(index,1);save();renderObservations();}});card.append(remove);box.append(card);});}
-function render(){for(const input of fields){const value=state.fields[input.dataset.field];if(input.type==="checkbox")input.checked=value===true;else input.value=typeof value==="string"?value:"";}byId("design-prompt").textContent=prompts[state.fields.study_design]||"select a study design above for focused methodological questions.";renderObservations();renderSubmission();}
-function validate(value){
+// Keep field history in memory, scoped to the current field or observation object.
+const fieldHistory = new WeakMap();
+const resetFieldTools = new Map();
+function action(title, handler) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary";
+  button.textContent = title;
+  button.addEventListener("click", handler);
+  return button;
+}
+function editableField(label, input, owner, name, title, update) {
+  if (!fieldHistory.has(owner)) fieldHistory.set(owner, new Map());
+  const history = fieldHistory.get(owner);
+  if (!history.has(name)) history.set(name, {hidden: false});
+  const options = history.get(name);
+  const wrapper = document.createElement("div");
+  const tools = document.createElement("div");
+  tools.className = "field-tools";
+  const clean = action("clean up", () => {
+    if (!input.value) return;
+    if (options.previous && !confirm("replace the previous undo for this field?")) return;
+    options.previous = input.value;
+    input.value = "";
+    update();
+    refresh();
+    undo.focus();
+  });
+  const undo = action("undo clean up", () => {
+    if (!options.previous) return;
+    if (input.value) {
+      if (input.type === "date" || input.type === "url") {
+        if (!confirm("swap the current value with the cleared value? undo again to switch back.")) return;
+        [input.value, options.previous] = [options.previous, input.value];
+      } else {
+        input.value = options.previous + (input.tagName === "TEXTAREA" ? "\n" : " ") + input.value;
+        delete options.previous;
+      }
+    } else {
+      input.value = options.previous;
+      delete options.previous;
+    }
+    update();
+    refresh();
+    input.focus();
+  });
+  const toggle = action("", () => {
+    options.hidden = !options.hidden;
+    refresh();
+    if (!options.hidden) input.focus();
+  });
+  function refresh() {
+    label.hidden = options.hidden;
+    clean.hidden = options.hidden;
+    undo.hidden = options.hidden || !options.previous;
+    toggle.textContent = options.hidden ? "restore " + title : "hide";
+    for (const button of [clean, undo, toggle]) button.setAttribute("aria-label", button.textContent + " · " + title);
+  }
+  if (owner === input) resetFieldTools.set(name, (keepUndo = false) => {
+    options.hidden = false;
+    if (!keepUndo) delete options.previous;
+    refresh();
+  });
+  refresh();
+  tools.append(clean, undo, toggle);
+  wrapper.append(label, tools);
+  return wrapper;
+}
+function observationField(item, name, title, choices) {
+  const label = document.createElement("label");
+  label.textContent = title;
+  const input = document.createElement(choices ? "select" : name === "locator" ? "input" : "textarea");
+  for (const choice of choices || []) {
+    const option = document.createElement("option");
+    option.value = option.textContent = choice;
+    input.append(option);
+  }
+  input.value = item[name] || "";
+  const update = () => { item[name] = input.value; save(); };
+  input.addEventListener("input", update);
+  label.append(input);
+  return choices ? label : editableField(label, input, item, name, title, update);
+}
+function appendObservation(item) {
+  const sentences = [item.observation, item.consequence, item.remedy, item.uncertainty]
+    .map(value => value?.trim()).filter(Boolean);
+  if (!sentences.length) {
+    status("write an observation or requested change before adding it to your report.");
+    return;
+  }
+  const locator = item.locator?.trim();
+  const paragraph = (locator ? locator + " — " : "") + sentences.join(" ");
+  if (!confirm("append this paragraph to comments for the authors? check for confidential notes and edit the result before sharing.\n\n" + paragraph)) return;
+  const report = fields.find(input => input.dataset.field === "report");
+  report.value = [report.value, paragraph].filter(Boolean).join("\n\n");
+  report.dispatchEvent(new Event("input"));
+  resetFieldTools.get("report")(true);
+  report.focus();
+}
+function renderObservations() {
+  const box = byId("observations");
+  box.replaceChildren();
+  state.observations.forEach((item, index) => {
+    const card = document.createElement("div");
+    card.className = "observation";
+    const heading = document.createElement("h3");
+    heading.textContent = "observation " + (index + 1);
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    grid.append(
+      observationField(item, "locator", "section / table / page locator"),
+      observationField(item, "type", "concern type", ["reporting","validity","interpretation","ethics","preference"]),
+      observationField(item, "severity", "severity", ["major","minor","optional"])
+    );
+    card.append(heading, grid);
+    for (const [name, title] of [["observation","what i observed"], ["consequence","why it matters"],
+      ["remedy","proportionate requested remedy"], ["uncertainty","uncertainty or clarification needed"],
+      ["resolution","my resolution after checking"]]) card.append(observationField(item, name, title));
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.append(action("preview for author report", () => appendObservation(item)),
+      action("remove this observation", () => {
+        if (!confirm("remove this observation from the local draft?")) return;
+        state.observations.splice(index, 1);
+        save();
+        renderObservations();
+      }));
+    card.append(actions);
+    box.append(card);
+  });
+}
+function render(){
+  byId("restore-plan").hidden = !state.previous_plan;
+  byId("restore-plan").textContent = "undo reset / swap plans";
+  for(const input of fields){const value=state.fields[input.dataset.field];if(input.type==="checkbox")input.checked=value===true;else input.value=typeof value==="string"?value:"";}byId("design-prompt").textContent=prompts[state.fields.study_design]||"select a study design above for focused methodological questions.";renderObservations();renderSubmission();}
+const planFields = new Set(["question", "design", "strengths", "uncertainties", "methods", "ethics",
+  ...fields.filter(input => input.type === "checkbox").map(input => input.dataset.field)]);
+function planOf(workbook) {
+  const values = Object.entries(workbook.fields).filter(([name]) => planFields.has(name));
+  return {fields: Object.fromEntries(values), observations: workbook.observations};
+}
+function resetTools() {
+  for (const reset of resetFieldTools.values()) reset();
+  byId("plan-status").textContent = "";
+}
+function changePlan(restore) {
+  const current = planOf(state);
+  const next = restore ? state.previous_plan : {fields: {}, observations: []};
+  if (!next) return;
+  const answers = Object.values(current.fields).filter(value => typeof value === "string" && value).length;
+  const checked = Object.values(current.fields).filter(value => value === true).length;
+  const counts = answers + " notes, " + current.observations.length + " observations, " + checked + " checks.";
+  const preview = restore ? "swap the current plan with the saved plan?" : "reset the first read, methods, observations and checks?";
+  const warning = !restore && state.previous_plan ? " this replaces the previous undo copy. back up first." : "";
+  if (!restore && !answers && !checked && !current.observations.length) {
+    byId("plan-status").textContent = "the plan is already empty.";
+    return;
+  }
+  if (!confirm(preview + "\n\ncurrent plan — " + counts + "\nsetup, author and editor comments and disclosure are kept. one prior plan is included in this draft and its json and encrypted backups for undo." + warning)) return;
+  if (!sessionOnly.checked && (!storageIsCurrent() || rawStoredValue !== null)) {
+    byId("plan-status").textContent = "cannot verify the saved draft. back up and reload before changing the plan.";
+    return;
+  }
+  const retained = Object.entries(state.fields).filter(([name]) => !planFields.has(name));
+  const candidate = {...state, previous_plan: current, fields: {...Object.fromEntries(retained), ...next.fields},
+    observations: next.observations, updated_at: new Date().toISOString()};
+  try {
+    serializeWorkbook(candidate);
+  } catch (error) {
+    byId("plan-status").textContent = error.message + ". the plan is unchanged.";
+    return;
+  }
+  const original = state;
+  state = candidate;
+  if (!save()) {
+    state = original;
+    byId("plan-status").textContent = "could not save the plan. your previous plan is still open.";
+    return;
+  }
+  for (const name of planFields) resetFieldTools.get(name)?.();
+  render();
+  byId("plan-status").textContent = restore ? "plans swapped. swap again to return." : "plan reset. undo is available in this draft.";
+}
+byId("reset-plan").addEventListener("click", () => changePlan(false));
+byId("restore-plan").addEventListener("click", () => changePlan(true));
+function validate(value, allowPlan = true){
   if(!value||value.version!==1||value.review_key!==key||!value.fields||typeof value.fields!=="object"||Array.isArray(value.fields)||!Array.isArray(value.observations))throw Error("wrong workbook version, review key or structure");
   if(value.observations.length>MAX_OBSERVATIONS)throw Error("workbook exceeds the 100-observation limit");
   const safe={version:1,review_key:key,fields:{},observations:[]};
@@ -182,6 +378,10 @@ function validate(value){
     }
     safe.observations.push(item);
   }
+  if (allowPlan && value.previous_plan !== undefined) {
+    const plan = value.previous_plan;
+    safe.previous_plan = planOf(validate({version: 1, review_key: key, fields: plan?.fields, observations: plan?.observations}, false));
+  }
   return safe;
 }
 byId("review-key").textContent="workbook: "+key+" · kept separate from submission status";
@@ -203,7 +403,21 @@ if (storageReadable && lastStoredValue !== null && rawStoredValue === null) {
 window.addEventListener("storage", event => {
   if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) storageIsCurrent();
 });
-for(const input of fields)input.addEventListener("input",()=>{state.fields[input.dataset.field]=input.type==="checkbox"?input.checked:input.value;save();if (["report", "editor_note"].includes(input.dataset.field)) renderSubmission();if(input.dataset.field==="study_design")byId("design-prompt").textContent=prompts[input.value]||"select a study design above.";});
+for (const input of fields) {
+  const name = input.dataset.field;
+  const update = () => {
+    state.fields[name] = input.type === "checkbox" ? input.checked : input.value;
+    save();
+    if (["report", "editor_note"].includes(name)) renderSubmission();
+    if (name === "study_design") byId("design-prompt").textContent = prompts[input.value] || "select a study design above.";
+  };
+  input.addEventListener("input", update);
+  if (input.type === "checkbox" || input.tagName === "SELECT") continue;
+  const label = input.parentElement;
+  const parent = label.parentElement;
+  const next = label.nextSibling;
+  parent.insertBefore(editableField(label, input, input, name, label.textContent.trim(), update), next);
+}
 byId("workbook").addEventListener("submit",event=>event.preventDefault());
 byId("add-observation").addEventListener("click",()=>{
   if(state.observations.length>=MAX_OBSERVATIONS){status("this workbook already has 100 observations. export your notes or edit an existing observation.");return;}
@@ -305,6 +519,7 @@ byId("import-file").addEventListener("change",async()=>{
       ? "replace the draft in this tab only? earlier browser copies remain. back up current edits first."
       : "replace this local draft with the imported workbook? restored notes are saved unencrypted in this browser when available. export first if needed.")){
       if (!sessionOnly.checked && storageReadable && !storageIsCurrent()) return;
+      resetTools();
       state = imported;
       save(true);
       render();
@@ -315,6 +530,7 @@ byId("import-file").addEventListener("change",async()=>{
 byId("clear").addEventListener("click", () => {
   if (sessionOnly.checked) {
     if (!confirm("clear this tab only? any earlier browser copy remains. save a backup first.")) return;
+    resetTools();
     state = {version: 1, review_key: key, fields: {}, observations: []};
     byId("backup-password").value=byId("backup-repeat").value="";
     render();
@@ -331,6 +547,7 @@ byId("clear").addEventListener("click", () => {
   lastStoredValue = null;
   byId("backup-password").value=byId("backup-repeat").value="";
   clearRecovery();
+  resetTools();
   state = {version: 1, review_key: key, fields: {}, observations: []};
   render();
   status("local draft cleared.");
@@ -462,12 +679,14 @@ const submissionAudiences = {
 function selectedSubmission() {
   const audience = byId("submission-audience").value === "editor" ? "editor" : "authors";
   const target = submissionAudiences[audience];
-  const text = (state.fields[target.field] || "").replace(/\r\n?/g, "\n");
-  return {...target, text, ready: Boolean(text.trim())};
+  const comments = (state.fields[target.field] || "").replace(/\r\n?/g, "\n");
+  const credit = "Review prepared via Referee (GitHub: https://github.com/mehmet-bicakci/referee).";
+  const text = comments.trimEnd().endsWith(credit) ? comments : comments + "\n\n" + credit;
+  return {...target, text, comments, ready: Boolean(comments.trim())};
 }
 
 function privacyFindings(submission) {
-  const text = submission.text.normalize("NFKC");
+  const text = submission.comments.normalize("NFKC");
   const signals = [
     ["email or account handle", /@[\p{L}\p{N}_.-]+/u],
     ["link or researcher identifier", /(?:https?:\/\/|www\.|\borcid\b|\b\d{4}-\d{4}-\d{4}-\d{3}[\dX]\b)/i],
