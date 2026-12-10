@@ -1,0 +1,14 @@
+Peer Review Entry
+
+Title:
+Venue:
+Type: Journal
+Manuscript ID:
+Status:
+Review date:
+Recommendation:
+
+Use Journal, Conference, or Other as the type. Status can be Submitted,
+Reviewed, Assigned, or Materials only. A submitted entry is self-reported.
+Fill the review date as YYYY-MM-DD when it is known. Keep this entry sheet
+in the same case folder as the evidence.

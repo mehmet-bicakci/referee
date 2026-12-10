@@ -1,0 +1,40 @@
+# Privacy and double-blind reviews
+
+Referee helps you separate audiences and inspect what you share. It cannot certify anonymity, identify every indirect clue, enforce a journal’s rules or recover a lost password. The reviewer makes the scientific judgments and submits the report.
+
+## Before opening confidential material
+
+Use an access-controlled, encrypted computer and a private archive outside the source checkout. Check whether backups, cloud sync, device management and browser extensions are appropriate for the assignment. Keep the software and its dependencies in a trusted location. Do not run programs supplied with review material.
+
+## Choose a processing mode
+
+Each Mac review starts in **strict confidential** mode, including after a draft restore. A connected account does not authorize requests. Built-in checklists, local PDF reading, drafting and exports work without an AI service.
+
+| Mode | Allowed requests | What to check |
+| --- | --- | --- |
+| Strict confidential | No AI requests from the review | External links and non-PDF system previews start blocked. Enabling them is a separate session decision. |
+| Local AI | An installed Ollama text model on the Mac loopback interface | Verify the local service and disable cloud forwarding. Model installation can require a network request. Referee checks reported model capabilities and remote flags, but cannot independently attest to the server. |
+| Approved cloud AI | ChatGPT, a configured provider or a custom HTTPS endpoint | Verify journal permission, institutional approval, provider terms, account settings, retention and jurisdiction before each use. |
+
+In Settings, record the journal instruction or policy source and date checked. Select each permitted task separately. Changing modes clears task permissions. A journal may prohibit even local processing or require an editor's approval. Leave uncertain uses off. Account setup, model downloads, external apps and operating system services have separate network behavior.
+
+Question generation sends a packaged study design label. Polishing and translation send the selected report with instructions, audience and any target language. Report text can itself contain confidential information. Never include a manuscript excerpt or identifying details in a request without specific authorization. Review the destination, exact text and instructions before sending. A provider may retain data or charge for a request. Referee stores a local assistance record. Generated disclosures describe the task and omit custom model labels. Verify the disclosure for each audience, including any tool name required by the journal. Use the editor's designated field where applicable.
+
+## Protect the review
+
+| Material | Protection and limits |
+| --- | --- |
+| Mac drafts and up to eight checkpoints | Authenticated encryption with a non-synchronizing login Keychain secret. Protect all earlier copies and snapshots separately. Filenames retain opaque review identifiers. |
+| Mac encrypted JSON backup | A separate passphrase protects the current draft. It includes both reports, review key, private notes and activity. It excludes attachment paths from the attachment list, document files and prior checkpoints. Import into the same assignment. |
+| Browser workbook | Browser autosave is unencrypted. Select tab-only editing before typing or importing to pause further storage writes. This leaves earlier stored drafts intact. The choice resets on reload. Back up before closing. |
+| Browser backups | Encrypted .referee files require Web Crypto and the same workbook key. Plain JSON is necessary for transfer into the Mac app. JSON and Markdown can contain private notes. Keep transfer files private. |
+| Source documents, index, workflow, calendar handoffs, caches, logs and submission files | Outside draft encryption. These can reveal review activity, paths, deadlines and identities. Protect the entire archive and its backups. Never submit the workbook or a backup. |
+
+Keep a strong, unique backup passphrase separately. There is no reset. Test recovery using a fictional record first. If Keychain access fails, preserve the original archive. Restore the Keychain or import the portable backup into a clean copy of the same assignment with the same review key. Do not replace an inaccessible encrypted draft.
+
+## Before sending a report
+
+1. Confirm the audience. Review the full final text after every assembly, restore, AI edit or routing change. Search for signatures, institutional details, user names, self-citations, identifying evidence locations and confidential editor comments. Automated checks can miss clues in any language.
+2. Prefer neutral filenames. Inspect document properties and tracked changes after editing in Word. Disable browser print headers and footers and inspect the saved PDF. The native exporter may include software names and timestamps.
+3. Paste only into the intended field. The Mac report copy action requests a local-only clipboard and clears it after one minute if unchanged and the app stays open. Other copy actions, clipboard managers and browser sync can retain content.
+4. Treat links, registrations and shared files as potentially identifying. A unique URL, access time, network address, cookies or signed-in account may identify you to the authors. Ask the editor for an anonymous copy where appropriate.

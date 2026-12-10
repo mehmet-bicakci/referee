@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>referee · review index</title>
+<style>
+:root{color-scheme:light;--ink:#1b2b36;--muted:#566572;--line:#dce5e9;--canvas:#f4f7f8;--blue:#19546e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--blue);text-underline-offset:.18em}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #2b789b;outline-offset:2px}
+main{max-width:1320px;margin:auto;padding:clamp(15px,4vw,48px)}
+.header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(29px,5vw,44px);letter-spacing:-.045em;line-height:1.1;margin:0 0 9px}
+p{margin:0}
+.summary{color:var(--muted);font-size:14px}
+.action{display:inline-block;background:var(--blue);color:white;font-weight:650;border-radius:7px;padding:9px 13px;text-decoration:none}
+.action:hover{background:#10435b}
+.panel{background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.find{display:grid;grid-template-columns:minmax(200px,2fr) repeat(4,minmax(110px,1fr));gap:11px;padding:13px 15px 0}
+.find label{display:block;font-size:12px;font-weight:650}
+.find input,.find select{display:block;width:100%;background:white;border:1px solid #bdccd5;border-radius:5px;padding:8px;margin-top:3px;min-height:36px}
+.display-options{padding:10px 15px 0;font-size:13px}
+.display-options label{display:inline-flex;align-items:center;gap:6px;min-height:24px}
+.lowercase-metadata .metadata-text{text-transform:lowercase}
+.visible{padding:9px 15px;color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;text-align:left;line-height:1.35}
+th,td{padding:9px 11px;vertical-align:top;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{padding-left:15px}th:last-child,td:last-child{padding-right:15px}
+th{font-weight:650;background:#eaf1f4;color:#3d5361;font-size:12px;white-space:nowrap}
+th:nth-child(1){width:7%}th:nth-child(2){width:38%}th:nth-child(3){width:23%}th:nth-child(4){width:15%}
+tbody tr:last-child td{border-bottom:0}
+.entry:hover{background:#f5f9fa}.entry td{font-size:14px}.entry td:nth-child(2){overflow-wrap:anywhere}
+.paper{font-weight:650}.unknown{color:var(--muted);font-style:italic}
+.caption{margin-top:2px;color:var(--muted);font-size:12px}.date{white-space:nowrap;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:3px 6px;border-radius:4px;background:#edf1f3;color:#435562;font-size:12px;font-weight:650;white-space:nowrap}
+.badge.verified,.badge.certified{background:#e0f0eb;color:#115949}
+.badge.reported,.badge.recorded{background:#e7eef8;color:#2a5179}
+.badge.assigned{background:#fcf0da;color:#65480d}
+.badge.completed{background:#e0f0eb;color:#115949}.badge.open{background:#fcf0da;color:#65480d}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.focus{padding:16px;margin-bottom:16px}.focus h2{margin:0 0 7px;font-size:18px}.focus ul{padding-left:19px;margin:0}.focus li{margin:6px 0}.helper{display:block;margin-top:7px;font-size:12px}
+.source-toggle{background:none;border:0;padding:2px 0;color:var(--blue);font-weight:650;font-size:13px;text-decoration:underline;text-underline-offset:.18em;cursor:pointer;text-align:left}
+.detail td{padding:13px 19px 14px;background:#f1f6f8}
+.detail p,.detail li,.info li{margin-bottom:5px}
+.source-label{margin-left:7px;color:var(--muted);font-size:12px}.source-list{margin:4px 0;padding-left:18px;overflow-wrap:anywhere}
+.empty{padding:21px 15px;color:var(--muted)}
+footer{margin-top:14px;font-size:13px;color:var(--muted)}
+.info{margin-top:7px}.info summary{cursor:pointer;color:var(--blue);font-weight:650}.info p,.info ul{margin:6px 0 9px}
+[hidden]{display:none!important}
+@media(max-width:790px){
+  .find{grid-template-columns:repeat(2,minmax(0,1fr))}
+  thead{display:none}
+  .entry{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:9px 13px;gap:3px 8px}
+  .entry td{padding:0!important;border:0;white-space:normal}
+  .entry td:nth-child(1){grid-column:2;grid-row:1;text-align:right;color:var(--muted)}
+  .entry td:nth-child(2){grid-column:1;grid-row:1}
+  .entry td:nth-child(3){grid-column:1;grid-row:2}
+  .entry td:nth-child(4){grid-column:1;grid-row:3}
+  .entry td:nth-child(5){grid-column:2;grid-row:2;text-align:right}
+  .entry td:nth-child(6){grid-column:2;grid-row:3;text-align:right}
+  .detail:not([hidden]),.detail td{display:block}
+}
+@media print{.action,.find,.display-options,footer,.source-toggle{display:none}main{padding:0}body{background:white}}
+</style>
+</head>
+<body>
+<main>
+  <header class="header">
+    <div><h1>referee</h1><p class="summary" id="summary"></p></div>
+    <div class="actions"><a class="action" href="New%20Reviews/">new reviews</a><a class="action" href="Index%20Tools/Source/reviewer_helper.html">reviewer workbook</a></div>
+  </header>
+  <section class="panel focus" aria-labelledby="open-heading">
+    <h2 id="open-heading">open reviews</h2>
+    <p id="open-summary"></p>
+    <ul id="open-reviews"></ul>
+    <div id="undated-reviews" hidden>
+      <h3>no confirmed deadline</h3>
+      <ul id="open-undated"></ul>
+    </div>
+    <p id="pending-invites" class="caption" hidden></p>
+    <p class="caption">calendar reminders require a separate authorized calendar consumer.</p>
+  </section>
+  <section class="panel" aria-label="review records">
+    <div class="find">
+      <label>search<input id="search" type="search" placeholder="title, id or venue" autocomplete="off"></label>
+      <label>archive year<select id="year"><option value="">all years</option></select></label>
+      <label>type<select id="kind"><option value="">all types</option></select></label>
+      <label>evidence<select id="status"><option value="">all evidence</option></select></label>
+      <label>workflow<select id="workflow"><option value="">all records</option><option value="open">open</option><option value="completed">completed</option><option value="needs_confirmation">needs confirmation</option></select></label>
+    </div>
+    <div class="display-options">
+      <label><input id="lowercase-metadata" type="checkbox"> show titles and venues in lowercase</label>
+    </div>
+    <p class="visible" id="visible" aria-live="polite"></p>
+    <table>
+      <thead><tr><th scope="col">year</th><th scope="col">paper</th><th scope="col">venue</th><th scope="col">workflow / evidence</th><th scope="col">review date</th><th scope="col">evidence</th></tr></thead>
+      <tbody id="records"></tbody>
+    </table>
+    <p id="empty" class="empty" hidden>no records match these filters.</p>
+  </section>
+  <footer>
+    <time id="updated"></time>
+    <details class="info">
+      <summary>adding reviews and reading statuses</summary>
+      <p>drop confirmations, reports, or manuscripts into New Reviews. put related files in one subfolder. use the <a href="Index%20Tools/Review-Entry-Template.txt">entry sheet</a> to supply missing status or dates. reload this page to see changes.</p>
+      <p>workflow completion can be confirmed by the reviewer without a documentary submission receipt. source evidence remains separately classified; the confirmation date is not an inferred submission date. the year column follows the archive folder.</p>
+      <p>a new review round on an existing manuscript must be explicitly reopened with its confirmed deadline; adding a file does not automatically reopen it.</p>
+      <p><a href="Index%20Tools/Source/reviewer_helper.html">referee · reviewer workbook</a> · <a href="Index%20Tools/Reviewer-Methodological-Guide.md">methodological guide and ai boundaries</a></p>
+      <p><a href="Index%20Tools/README.md">updater guide</a></p>
+    </details>
+    <details class="info" id="shared-panel" hidden>
+      <summary>shared supporting documents</summary>
+      <ul class="source-list" id="shared"></ul>
+    </details>
+  </footer>
+</main>
+<noscript><p>enable javascript in your browser to browse this index.</p></noscript>
+<script type="application/json" id="index-data">{{INDEX_DATA}}</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("index-data").textContent);
+const rows = data.rows;
+const byId = id => document.getElementById(id);
+const element = (tag, content, className) => {
+  const node = document.createElement(tag);
+  if (content) node.textContent = content;
+  if (className) node.className = className;
+  return node;
+};
+const fileURL = path => path.split("/").map(encodeURIComponent).join("/");
+const normalize = value => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ı/g, "i");
+const yearValue = row => String(row.year ?? "new");
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
+});
+const dateText = value => {
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isNaN(date.getTime()) ? "" : dateFormat.format(date).toLowerCase();
+};
+const statusClass = {
+  "Submitted (verified)": "verified", "Service certified": "certified",
+  "Submitted (reported)": "reported", "Review recorded": "recorded", "Assigned": "assigned"
+};
+const archiveYears = [...new Set(rows.map(yearValue))].sort((a, b) =>
+  a === "new" ? 1 : b === "new" ? -1 : Number(b) - Number(a)
+);
+const statusOrder = ["Submitted (verified)", "Service certified", "Submitted (reported)",
+                     "Review recorded", "Assigned", "Materials only"];
+const typeOrder = ["Journal", "Conference", "Other", "Unclassified"];
+const form = Object.fromEntries(["search", "year", "kind", "status", "workflow"].map(key => [key, byId(key)]));
+const lowercase = byId("lowercase-metadata");
+const displayKey = "peer-review-index:lowercase-metadata";
+try {
+  lowercase.checked = localStorage.getItem(displayKey) === "1";
+} catch {
+  lowercase.checked = false;
+}
+function applyDisplayPreference() {
+  document.documentElement.classList.toggle("lowercase-metadata", lowercase.checked);
+}
+lowercase.addEventListener("change", () => {
+  applyDisplayPreference();
+  try {
+    localStorage.setItem(displayKey, lowercase.checked ? "1" : "0");
+  } catch {
+    // The preference still works for the open page when storage is unavailable.
+  }
+});
+applyDisplayPreference();
+const searchText = new Map(rows.map(row => [row.key,
+  normalize([row.title, row.id, row.venue, row.kind, ...row.sources.map(source => source.path)].join(" "))
+]));
+const updated = byId("updated");
+updated.dateTime = data.updated;
+updated.textContent = "updated " + new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short"
+}).format(new Date(data.updated)).toLowerCase();
+const work = row => row.workflow || {state:"needs_confirmation",basis:"source_evidence_only"};
+const counts = data.workflow_summary || {};
+byId("summary").textContent = rows.length + " records · " + (counts.completed ?? 0) + " completed · " + (counts.open ?? 0) + " open · " + rows.filter(row => row.status === "Submitted (verified)").length + " documented submissions · " + rows.filter(row => row.status === "Service certified").length + " certificate-backed";
+const active = rows.filter(row => work(row).state === "open");
+const datedReviews = active.filter(row => work(row).due_date).sort((a, b) =>
+  work(a).due_date.localeCompare(work(b).due_date)
+);
+const undatedReviews = active.filter(row => !work(row).due_date);
+const invitations = rows.filter(row => work(row).state === "needs_confirmation" && row.invited).length;
+const now = new Date();
+function daysUntil(due, zone) {
+  const fields = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(now);
+  const today = Object.fromEntries(fields.map(({type, value}) => [type, value]));
+  return (Date.parse(due + "T00:00:00Z") - Date.UTC(today.year, today.month - 1, today.day)) / 86400000;
+}
+const upcoming = datedReviews.map(row => ({row, days: daysUntil(work(row).due_date, work(row).timezone)}));
+const past = upcoming.filter(item => item.days < 0).length;
+const soon = upcoming.filter(item => item.days >= 0 && item.days <= 7).length;
+byId("open-summary").textContent = active.length
+  ? `${active.length} open · ${past} past due date · ${soon} due today or within 7 days · ${undatedReviews.length} undated`
+  : "no open review assignments";
+function assignmentItem(row) {
+  const item = element("li");
+  item.append(element("span", row.title || row.id || "review assignment", row.title ? "metadata-text" : ""));
+  if (row.venue) item.append(" · ", element("span", row.venue, "metadata-text"));
+  return item;
+}
+for (const {row, days} of upcoming) {
+  const item = assignmentItem(row);
+  item.append(" — " + dateText(work(row).due_date));
+  const state = days < 0 ? "past due date" : days === 0 ? "due today" : "";
+  const cutoff = work(row).deadline_time
+    ? "cutoff " + work(row).deadline_time + " " + work(row).timezone : "exact cutoff unconfirmed";
+  item.append(element("span", " · " + [state, cutoff].filter(Boolean).join(" · "), "caption"));
+  byId("open-reviews").append(item);
+}
+byId("undated-reviews").hidden = !undatedReviews.length;
+for (const row of undatedReviews) byId("open-undated").append(assignmentItem(row));
+if (invitations) {
+  byId("pending-invites").hidden = false;
+  byId("pending-invites").textContent = invitations === 1 ? "1 invitation awaiting confirmation"
+    : `${invitations} invitations awaiting confirmation`;
+}
+function addOption(select, value, label = value) {
+  const option = element("option", label);
+  option.value = value;
+  select.append(option);
+}
+for (const year of archiveYears) addOption(form.year, year);
+for (const kind of typeOrder) {
+  if (rows.some(row => row.kind === kind)) addOption(form.kind, kind, kind.toLowerCase());
+}
+for (const status of statusOrder) {
+  if (rows.some(row => row.status === status)) addOption(form.status, status, status.toLowerCase());
+}
+function sourceItem(source, fullPath = false) {
+  const item = element("li");
+  const name = source.path.split("/").pop().trim();
+  const link = element("a", fullPath ? source.path : name);
+  link.href = fileURL(source.path);
+  if (name.toLowerCase().endsWith(".html")) link.download = name;
+  link.title = source.path;
+  item.append(link);
+  const problem = source.problem?.toLowerCase();
+  const availability = source.retained ? "metadata retained · " + problem : problem;
+  const context = [source.date && dateText(source.date), source.recommendation?.toLowerCase(), source.note, availability].filter(Boolean);
+  if (context.length) item.append(element("span", context.join(" · "), "source-label"));
+  return item;
+}
+if (data.shared.length) {
+  byId("shared-panel").hidden = false;
+  byId("shared").append(...data.shared.map(source => sourceItem(source, true)));
+}
+
+function recordRows(row) {
+  const entry = element("tr", "", "entry");
+  const archive = element("td", yearValue(row));
+  const paper = element("td");
+  paper.append(element("div", row.title || "title unavailable", row.title ? "paper metadata-text" : "unknown"));
+  if (row.id) paper.append(element("p", row.id, "caption"));
+  if (!row.id && !row.title) {
+    const clue = row.sources[0]?.path.split("/").pop() || "";
+    paper.append(element("p", clue, "caption"));
+  }
+  const venue = element("td");
+  venue.append(element("span", row.venue || "venue unavailable", row.venue ? "metadata-text" : ""));
+  venue.append(element("p", row.kind.toLowerCase(), "caption"));
+  const status = element("td");
+  status.append(element("span", work(row).state.replaceAll("_", " "), "badge " + work(row).state));
+  if (work(row).state === "needs_confirmation" && row.invited) {
+    status.append(element("p", "invitation only", "caption"));
+  } else if (work(row).state === "needs_confirmation" && row.assignment_unconfirmed) {
+    status.append(element("p", "older email evidence needs confirmation", "caption"));
+  }
+  status.append(element("p", "evidence: " + row.status.toLowerCase(), "caption"));
+  if (work(row).due_date && work(row).state === "open") status.append(element("p", "due " + dateText(work(row).due_date), "caption"));
+  if (work(row).confirmation) status.append(element("p", "user-confirmed · " + work(row).confirmation.confirmed_at.slice(0,10), "caption"));
+  const dates = element("td", dateText(row.dates[0]) || "—", "date");
+  if (row.dates.length > 1) dates.append(element("p", "+" + (row.dates.length - 1) + " earlier", "caption"));
+  const evidence = element("td");
+  const details = element("tr", "", "detail");
+  details.hidden = true;
+  const detailsCell = element("td");
+  detailsCell.colSpan = 6;
+  for (const note of row.notes) detailsCell.append(element("p", note));
+  if (work(row).confirmation) detailsCell.append(element("p", "completion confirmed by the reviewer on " + work(row).confirmation.confirmed_at.slice(0,10) + ". actual completion date: " + (work(row).confirmation.completed_on || "not supplied") + ". documentary evidence classification is unchanged."));
+  if (row.recommendations.length) detailsCell.append(element("p", "recommendation: " + row.recommendations.join(" · ").toLowerCase()));
+  const list = element("ul", "", "source-list");
+  list.append(...row.sources.map(path => sourceItem(path)));
+  detailsCell.append(list);
+  details.append(detailsCell);
+  const sourceButton = element("button", row.sources.length + (row.sources.length === 1 ? " file" : " files"), "source-toggle");
+  sourceButton.type = "button";
+  sourceButton.setAttribute("aria-expanded", "false");
+  sourceButton.setAttribute("aria-label", "evidence for " + (row.title || row.id || row.key));
+  sourceButton.addEventListener("click", () => {
+    details.hidden = !details.hidden;
+    sourceButton.setAttribute("aria-expanded", String(!details.hidden));
+  });
+  evidence.append(sourceButton);
+  const helper = element("a", "review helper", "helper");
+  helper.href = "Index%20Tools/Source/reviewer_helper.html#" + encodeURIComponent(work(row).review_key || "general");
+  evidence.append(helper);
+  entry.append(archive, paper, venue, status, dates, evidence);
+  return [entry, details];
+}
+
+function render() {
+  const terms = normalize(form.search.value).split(/\s+/).filter(Boolean);
+  const visible = rows.filter(row =>
+    (!form.year.value || form.year.value === yearValue(row)) &&
+    (!form.kind.value || form.kind.value === row.kind) &&
+    (!form.status.value || form.status.value === row.status) &&
+    (!form.workflow.value || form.workflow.value === work(row).state) &&
+    terms.every(term => searchText.get(row.key).includes(term))
+  );
+  byId("records").replaceChildren(...visible.flatMap(recordRows));
+  byId("empty").hidden = Boolean(visible.length);
+  byId("visible").textContent = visible.length + " of " + rows.length + " papers";
+}
+form.search.addEventListener("input", render);
+for (const key of ["year", "kind", "status", "workflow"]) form[key].addEventListener("change", render);
+render();
+</script>
+</body>
+</html>

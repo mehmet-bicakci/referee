@@ -1,0 +1,10 @@
+Peer Review Entry
+
+Title: Synthetic example for Referee
+Venue: Example Journal of Demonstrations
+Type: Journal
+Manuscript ID: EXAMPLE-2025-1001
+Status: Submitted
+Review date: 2025-05-14
+
+This fictional record illustrates the entry sheet format.

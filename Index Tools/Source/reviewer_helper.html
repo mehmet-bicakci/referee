@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; img-src data:"><title>referee · reviewer workbook</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;color:#183d43;background:#f1f5f4}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1060px;margin:auto;padding:30px 20px 70px}h1{font-size:36px;line-height:1.12;letter-spacing:-.04em;margin:10px 0}h2{font-size:23px;margin-top:0}h3{font-size:18px}p{margin:8px 0}a{color:#146252}header{margin-bottom:22px}.lede{max-width:830px;color:#476562}.notice{background:#e2efe9;border-left:4px solid #286951;padding:16px 20px;margin:20px 0}.card{border:1px solid #d2dfd9;background:white;border-radius:12px;padding:24px;margin:16px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-size:14px;font-weight:650;margin:12px 0}input,select,textarea{font:inherit;color:#183d43;border:1px solid #a9c0b8;border-radius:6px;background:white;padding:10px;width:100%;display:block;margin-top:5px}textarea{min-height:100px;resize:vertical}button{font:inherit;background:#205e4b;color:white;border:0;border-radius:7px;padding:10px 15px;cursor:pointer}button.secondary{background:white;color:#205e4b;border:1px solid #a9c0b8}.actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}summary{cursor:pointer;font-weight:650}small,.muted{color:#52716a;font-size:13px}nav{display:flex;flex-wrap:wrap;gap:16px;padding:10px 0}ul{padding-left:22px}.observation{border-top:1px solid #d2dfd9;margin-top:15px;padding-top:8px}.checks label{font-weight:400;display:flex;align-items:flex-start;gap:8px}.checks input{width:auto;margin-top:5px}pre{white-space:pre-wrap;font:14px/1.6 ui-monospace,monospace;background:#f2f6f4;padding:15px;border-radius:6px}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #ca8b20;outline-offset:3px}@media(max-width:650px){.grid{grid-template-columns:1fr}.card{padding:17px}h1{font-size:30px}}
+button:disabled{opacity:.55;cursor:default}
+#submission-document{border:1px solid #d2dfd9;border-radius:6px;padding:20px;margin-top:16px;background:white;color:#1b2926}
+#submission-text{white-space:pre-wrap;overflow-wrap:anywhere}
+#workbook-print-note{display:none}
+@media print{
+  body{background:white;color:black}
+  main{display:none}
+  #workbook-print-note{display:block}
+}
+</style></head><body><main>
+<header><a href="../../Peer-Review-Index.html">← referee · review index</a><h1>referee · reviewer workbook</h1><p class="lede">organize your own reading, methodological assessment and comments. this helper does not read a manuscript, generate a review, score a paper or recommend an editorial decision.</p><p class="muted" id="review-key"></p><nav><a href="#setup">1 · setup</a><a href="#reading">2 · first read</a><a href="#methods">3 · methods</a><a href="#comments">4 · comments</a><a href="#checks">5 · final checks</a><a href="#submission">6 · preview and export</a></nav></header>
+<aside class="notice"><strong>check the venue's review policy</strong><p>keep manuscripts and review materials in approved storage. rules for external tools and permitted assistance vary by venue. confirm the current policy before sharing material or using assistance, and record any disclosure the venue requires.</p><p><a href="../Reviewer-Methodological-Guide.md">methodological guide and policy sources</a></p></aside>
+<section class="card"><h2>your private working notes</h2>
+  <p>drafts use unencrypted browser storage where available. your browser, operating system or folder may sync independently. anyone with access to this profile may read your notes. use approved private storage.</p>
+  <div class="checks"><label><input type="checkbox" id="session-only" autocomplete="off">keep further edits in this tab only</label></div>
+  <p class="muted">select before typing or importing to pause browser autosave. earlier saved drafts remain. this choice resets on reload. save an encrypted backup before closing the tab.</p>
+  <h3>encrypted workbook backup</h3>
+  <p>choose a unique passphrase of at least 12 characters. keep it separately. it cannot be recovered. to restore a .referee backup, open the same review, enter the passphrase once and choose import. encryption protects the downloaded file only.</p>
+  <div class="grid">
+    <label>backup passphrase<input type="password" id="backup-password" autocomplete="new-password" maxlength="1024"></label>
+    <label>repeat for export only<input type="password" id="backup-repeat" autocomplete="new-password" maxlength="1024"></label>
+  </div>
+  <div class="actions">
+    <button id="export-encrypted">save encrypted backup</button>
+    <button id="import-button" class="secondary">import .referee or json</button>
+  </div>
+  <input type="file" id="import-file" accept="application/json,.json,.referee" hidden>
+  <p id="save-status" role="status" class="muted"></p>
+  <p class="muted">importable backups support up to 100 observations, 100,000 characters per field, and 1 mb in total. oversized drafts can be exported as unencrypted recovery json for manual retrieval.</p>
+  <h3>unencrypted copies and local data</h3>
+  <p>all workbook backups include private notes and both audiences. never send these to a journal. use plain json only when needed, including for transfer to the mac app.</p>
+  <div class="actions">
+    <button id="export-json" class="secondary">export plain json</button>
+    <button id="export-md" class="secondary">export plain markdown</button>
+    <button id="clear" class="secondary">clear this local draft</button>
+    <button id="recover" class="secondary" hidden>export unreadable stored draft</button>
+  </div>
+</section>
+<form id="workbook" autocomplete="off">
+<section class="card" id="setup"><h2>1 · setup and permission</h2><div class="grid"><label>review round or private label<input data-field="private_label" placeholder="optional; stored in your private draft"></label><label>journal policy checked on<input data-field="policy_checked_on" type="date"></label><label>policy source<input data-field="policy_source" type="url" placeholder="official journal or publisher URL"></label><label>study design<select data-field="study_design"><option value="">select the relevant branch</option><option>randomized or intervention</option><option>observational or longitudinal</option><option>psychometric or cross-cultural</option><option>systematic review or meta-analysis</option><option>qualitative</option><option>mixed methods</option><option>prediction or machine learning</option><option>other or conceptual</option></select></label></div><label>scope, expertise, conflicts and permitted assistance<textarea data-field="scope" placeholder="record the editor's remit, expertise limits, conflicts and applicable policy. obtain clarification when needed."></textarea></label></section>
+<section class="card" id="reading"><h2>2 · first read in your own words</h2><label>research question and principal claim<textarea data-field="question" placeholder="what does the paper claim, for whom, and under which conditions?"></textarea></label><label>design, population and intended inference<textarea data-field="design" placeholder="distinguish descriptive, associational, predictive and causal aims; identify the target population and estimand where applicable."></textarea></label><label>contribution and strengths<textarea data-field="strengths" placeholder="record the contribution before investigating weaknesses."></textarea></label><label>initial uncertainties to resolve<textarea data-field="uncertainties" placeholder="missing information is not proof that a procedure was omitted."></textarea></label></section>
+<section class="card" id="methods"><h2>3 · methodological examination</h2><p>follow the branch appropriate to the design. reporting checklists prompt questions; they do not establish validity or yield an overall quality score.</p><div id="design-prompt" class="notice"></div><label>methods and claim-to-evidence notes<textarea data-field="methods" placeholder="check sampling, measurement, design alignment, analysis, uncertainty, robustness and scope of conclusions. distinguish observed defects from questions requiring clarification."></textarea></label><label>ethics, transparency and access constraints<textarea data-field="ethics" placeholder="record only what you can support; data sharing may be constrained by consent, privacy or law."></textarea></label><details><summary>safe public-method learning prompt</summary><p>use a general question and a synthetic example without manuscript text, unpublished numbers, identities, figures or reviewer comments. independently check the answer against primary methodological sources.</p><pre>explain [methodological principle] for [general study design], using only public sources and a fictional example. distinguish assumptions, estimands, failure modes and uncertainty. cite primary guidance that i can verify. do not infer anything about a specific manuscript or draft a reviewer report.</pre></details></section>
+<section class="card" id="comments"><h2>4 · evidence-based observations and remedies</h2><p>write each observation yourself. give a traceable location, explain the consequence and request a proportionate remedy. separate essential validity issues from optional preferences.</p><div id="observations"></div><button type="button" id="add-observation">add an observation</button><label>comments to the authors<textarea data-field="report" style="min-height:220px" placeholder="write your report in your own words. suggested structure: summary, major points, and minor points."></textarea></label><label>confidential comments to the editor<textarea data-field="editor_note" placeholder="use confidential editor channels for sensitive concerns; do not paste this into an external ai tool."></textarea></label><label>assistance disclosure, if applicable<textarea data-field="disclosure" placeholder="record the actual permitted tool/version and purpose. preserve the original human-written text if language polishing is allowed."></textarea></label></section>
+<section class="card checks" id="checks"><h2>5 · final human check</h2><label><input type="checkbox" data-field="check_scope">my assessment follows the journal's remit and my relevant expertise.</label><label><input type="checkbox" data-field="check_evidence">each material criticism has a verified source location and distinguishes fact from uncertainty.</label><label><input type="checkbox" data-field="check_proportion">major, minor and optional points have proportionate remedies; preferences are labelled.</label><label><input type="checkbox" data-field="check_claims">my conclusions and requested analyses match the study design and available evidence.</label><label><input type="checkbox" data-field="check_tone">the report is constructive, independent and written by me.</label><label><input type="checkbox" data-field="check_policy">confidentiality, current ai policy and any required disclosure have been checked.</label><p class="muted">checking these boxes does not mark the review submitted, change its deadline, or alter documentary evidence. record completion explicitly in the review workflow after the real action is confirmed.</p></section></form>
+<section class="card" id="submission" aria-labelledby="submission-heading">
+  <h2 id="submission-heading">6 · preview and export for submission</h2>
+  <label for="submission-audience">journal field</label>
+  <select id="submission-audience">
+    <option value="authors">comments to the authors</option>
+    <option value="editor">confidential comments to the editor</option>
+  </select>
+  <p>check the selected text before uploading or pasting it into the matching journal field. personal notes, observations and disclosures stay in the workbook. enter any required disclosure in the journal’s designated field.</p>
+  <p id="submission-empty" class="muted"></p>
+  <article id="submission-document" hidden>
+    <h3 id="submission-title"></h3>
+    <div id="submission-text"></div>
+  </article>
+  <aside class="notice" id="blind-check" hidden>
+    <strong>double-blind review check</strong>
+    <p id="blind-findings" role="status"></p>
+    <p>check the audience, names, self-citations and identifying details yourself. automated checks can miss clues. inspect the final filename and metadata after editing in word or printing to pdf.</p>
+  </aside>
+  <div class="actions">
+    <button type="button" class="secondary" id="copy-submission" disabled>copy for journal portal</button>
+    <button type="button" id="export-docx" disabled>download word (.docx)</button>
+    <button type="button" class="secondary" id="print-submission" disabled>print / save as pdf</button>
+  </div>
+  <p class="muted">printing opens a separate page with only the selected comments. choose save as pdf, turn off browser headers and footers if shown, and check the saved file.</p>
+  <p class="muted" id="submission-status" role="status"></p>
+</section>
+</main><p id="workbook-print-note">use print / save as pdf in the submission preview to print your selected comments.</p><script>
+"use strict";
+const rawKey=location.hash.slice(1), key=/^pr-[a-f0-9]{24}$/.test(rawKey)?rawKey:"general";
+const storageKey="peer-review-workbook:v1:"+key;
+const byId=id=>document.getElementById(id);
+const fields=[...document.querySelectorAll("[data-field]")];
+const MAX_OBSERVATIONS=100, MAX_FIELD_LENGTH=100000, MAX_WORKBOOK_BYTES=1000000;
+let state={version:1,review_key:key,fields:{},observations:[]};
+let storageReadable = false;
+let lastStoredValue = null;
+let rawStoredValue = null;
+const staleDraftMessage = "another tab changed the saved draft. your edits are still in this tab. export a private backup, then reopen the workbook to see the saved draft.";
+const prompts={
+"randomized or intervention":"check allocation, concealment/blinding where relevant, analysis population, departures, clustering, missing outcomes, effect estimates and uncertainty. compare the causal claim with the intervention and design actually studied.",
+"observational or longitudinal":"examine selection, temporal order, confounding, measurement error, missingness and model assumptions. an adjusted association does not by itself identify a causal effect.",
+"psychometric or cross-cultural":"check construct definition, adaptation, factor structure, reliability relevant to the scores, measurement invariance, response processes and justified comparisons. coefficient alpha alone does not establish validity.",
+"systematic review or meta-analysis":"check protocol changes, reproducible searches, eligibility, duplicate selection/extraction, study-level bias, effect-size definitions, dependent estimates, heterogeneity, small-study/selection effects, sensitivity and certainty. reporting completeness does not guarantee low bias.",
+"qualitative":"assess coherence of the question, epistemology and method; sampling logic, researcher positioning, analytic process, evidence-to-interpretation links, reflexivity and contextual transferability. do not impose quantitative criteria or a single qualitative paradigm.",
+"mixed methods":"assess each strand on appropriate terms, why mixing is needed, timing and priority, integration, discrepancies, and whether the combined inference is supported by the integration.",
+"prediction or machine learning":"check the intended use/population, split strategy, leakage, preprocessing within training, tuning, calibration, discrimination, external validation and uncertainty. prediction performance does not identify causes.",
+"other or conceptual":"identify the contribution, definitions, assumptions, logical steps, counterarguments, evidence selection and boundaries. choose criteria appropriate to this form of scholarship."
+};
+function status(text){byId("save-status").textContent=text;}
+function serializeWorkbook(workbook){
+  const payload=JSON.stringify({...validate(workbook),updated_at:workbook.updated_at||new Date().toISOString()})+"\n";
+  if(new Blob([payload]).size>MAX_WORKBOOK_BYTES)throw Error("workbook exceeds the 1 mb limit");
+  return payload;
+}
+function clearRecovery(){rawStoredValue=null;byId("recover").hidden=true;}
+function storageIsCurrent() {
+  try {
+    if (!storageReadable) throw Error("storage unavailable");
+    if (localStorage.getItem(storageKey) === lastStoredValue) return true;
+    status(staleDraftMessage);
+  } catch (error) {
+    status("browser storage could not be read. export this draft before closing.");
+  }
+  return false;
+}
+const sessionOnly = byId("session-only");
+const sessionNotice = "autosave paused in this tab. earlier browser drafts remain. save an encrypted backup before closing or reloading.";
+sessionOnly.checked = false;
+sessionOnly.addEventListener("change", () => {
+  if (!sessionOnly.checked) {
+    if (!confirm("resume unencrypted autosave? this will save the draft in this tab over any earlier browser copy.") ||
+        !storageIsCurrent() || rawStoredValue !== null) {
+      sessionOnly.checked = true;
+      status("autosave remains paused. keep a private backup and reopen the saved draft to resume.");
+      return;
+    }
+    save();
+  } else {
+    status(sessionNotice);
+  }
+  byId("clear").textContent = sessionOnly.checked ? "clear this tab only" : "clear this local draft";
+});
+function save(allowRecoveryReplacement = false) {
+  if (sessionOnly.checked) {
+    state.updated_at = new Date().toISOString();
+    status(sessionNotice);
+    return;
+  }
+  if (!storageIsCurrent()) return;
+  if (rawStoredValue !== null && !allowRecoveryReplacement) {
+    status("autosave is blocked to protect the unreadable stored draft. export its recovery copy before replacing it.");
+    return;
+  }
+  state.updated_at=new Date().toISOString();
+  let payload;
+  try{payload=serializeWorkbook(state);}catch(error){
+    status(error.message+". recent edits are still in this tab. shorten the draft or export a recovery copy before closing.");
+    return;
+  }
+  if (!storageIsCurrent()) return;
+  try{
+    localStorage.setItem(storageKey,payload);
+    lastStoredValue = payload;
+    clearRecovery();
+    status("draft saved in this browser. export a private backup.");
+  }catch(error){status("browser storage could not save your edits. export this draft before closing.");}
+}
+function fieldNode(tag,label,value,onChange,choices){const box=document.createElement("label");box.textContent=label;const input=document.createElement(tag);if(choices){for(const choice of choices){const option=document.createElement("option");option.value=choice;option.textContent=choice;input.append(option);}}input.value=value||"";input.addEventListener("input",()=>{onChange(input.value);save();});box.append(input);return box;}
+function renderObservations(){const box=byId("observations");box.replaceChildren();state.observations.forEach((item,index)=>{const card=document.createElement("div");card.className="observation";const h=document.createElement("h3");h.textContent="observation "+(index+1);card.append(h);const grid=document.createElement("div");grid.className="grid";grid.append(fieldNode("input","section / table / page locator",item.locator,v=>item.locator=v),fieldNode("select","concern type",item.type,v=>item.type=v,["reporting","validity","interpretation","ethics","preference"]),fieldNode("select","severity",item.severity,v=>item.severity=v,["major","minor","optional"]));card.append(grid);for(const [name,label] of [["observation","what i observed"],["consequence","why it matters"],["remedy","proportionate requested remedy"],["uncertainty","uncertainty or clarification needed"],["resolution","my resolution after checking"]])card.append(fieldNode("textarea",label,item[name],v=>item[name]=v));const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="remove this observation";remove.addEventListener("click",()=>{if(confirm("remove this observation from the local draft?")){state.observations.splice(index,1);save();renderObservations();}});card.append(remove);box.append(card);});}
+function render(){for(const input of fields){const value=state.fields[input.dataset.field];if(input.type==="checkbox")input.checked=value===true;else input.value=typeof value==="string"?value:"";}byId("design-prompt").textContent=prompts[state.fields.study_design]||"select a study design above for focused methodological questions.";renderObservations();renderSubmission();}
+function validate(value){
+  if(!value||value.version!==1||value.review_key!==key||!value.fields||typeof value.fields!=="object"||Array.isArray(value.fields)||!Array.isArray(value.observations))throw Error("wrong workbook version, review key or structure");
+  if(value.observations.length>MAX_OBSERVATIONS)throw Error("workbook exceeds the 100-observation limit");
+  const safe={version:1,review_key:key,fields:{},observations:[]};
+  for(const input of fields){
+    const name=input.dataset.field, field=value.fields[name];
+    if(input.type==="checkbox"){
+      if(field!==undefined&&typeof field!=="boolean")throw Error("invalid checkbox value");
+      safe.fields[name]=field===true;
+    }else if(field!==undefined){
+      if(typeof field!=="string")throw Error("invalid field type");
+      if(field.length>MAX_FIELD_LENGTH)throw Error("field exceeds the 100,000-character limit");
+      safe.fields[name]=field;
+    }
+  }
+  for(const source of value.observations){
+    if(!source||typeof source!=="object"||Array.isArray(source))throw Error("invalid observation");
+    const item={};
+    for(const name of ["locator","type","severity","observation","consequence","remedy","uncertainty","resolution"]){
+      const field=source[name];
+      if(field!==undefined&&typeof field!=="string")throw Error("invalid observation field type");
+      if(field?.length>MAX_FIELD_LENGTH)throw Error("observation field exceeds the 100,000-character limit");
+      item[name]=field??"";
+    }
+    safe.observations.push(item);
+  }
+  return safe;
+}
+byId("review-key").textContent="workbook: "+key+" · kept separate from submission status";
+try {
+  lastStoredValue = localStorage.getItem(storageKey);
+  storageReadable = true;
+  if (lastStoredValue !== null) state = validate(JSON.parse(lastStoredValue));
+  status("local draft ready. export a private backup before closing.");
+} catch (error) {
+  rawStoredValue = lastStoredValue;
+  byId("recover").hidden = rawStoredValue === null;
+  status(storageReadable
+    ? "the stored draft could not be loaded. autosave is blocked to preserve it. export a recovery copy before replacing it."
+    : "browser storage could not be read. export this draft before closing.");
+}
+if (storageReadable && lastStoredValue !== null && rawStoredValue === null) {
+  try{serializeWorkbook(state);}catch(error){status(error.message+". you can read this draft. shorten it or export a recovery copy before closing.");}
+}
+window.addEventListener("storage", event => {
+  if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) storageIsCurrent();
+});
+for(const input of fields)input.addEventListener("input",()=>{state.fields[input.dataset.field]=input.type==="checkbox"?input.checked:input.value;save();if (["report", "editor_note"].includes(input.dataset.field)) renderSubmission();if(input.dataset.field==="study_design")byId("design-prompt").textContent=prompts[input.value]||"select a study design above.";});
+byId("workbook").addEventListener("submit",event=>event.preventDefault());
+byId("add-observation").addEventListener("click",()=>{
+  if(state.observations.length>=MAX_OBSERVATIONS){status("this workbook already has 100 observations. export your notes or edit an existing observation.");return;}
+  state.observations.push({type:"reporting",severity:"minor"});save();renderObservations();
+});
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function download(text, extension, mime) {
+  downloadBlob(new Blob([text], {type: mime}), "review-workbook-" + key + extension);
+}
+function plainCopyAllowed() {
+  return confirm("save an unencrypted private file? it may contain your review key, private notes and confidential editor comments. never submit this file. use approved storage only.");
+}
+byId("recover").addEventListener("click",()=>{if(rawStoredValue!==null && plainCopyAllowed())download(rawStoredValue,".recovery.txt","text/plain");});
+byId("export-json").addEventListener("click",()=>{
+  if (!plainCopyAllowed()) return;
+  let payload;
+  try{payload=serializeWorkbook(state);}catch(error){
+    download(JSON.stringify(state)+"\n",".recovery.json","application/json");
+    status(error.message+". recovery copy exported with all edits. open it locally to retrieve your notes. direct import requires a workbook within the limits.");
+    return;
+  }
+  download(payload,".json","application/json");
+});
+byId("export-md").addEventListener("click",()=>{if (!plainCopyAllowed()) return;let text="# referee · reviewer workbook\n\nworkbook: "+key+"\n\n";for(const input of fields){const value=state.fields[input.dataset.field];if(typeof value==="string"&&value.trim())text+="## "+input.dataset.field.replaceAll("_"," ")+"\n\n"+value+"\n\n";}state.observations.forEach((item,index)=>{text+="## observation "+(index+1)+"\n\n";for(const [name,value]of Object.entries(item))if(value)text+="**"+name+"**: "+value+"\n\n";});text+="## human checks\n\n";for(const input of fields.filter(x=>x.type==="checkbox"))text+="- ["+(state.fields[input.dataset.field]===true?"x":" ")+"] "+input.parentElement.textContent.trim()+"\n";download(text,".md","text/markdown");});
+// v1 binary envelope: magic, random 16-byte salt, 12-byte nonce, ciphertext and 16-byte tag.
+// The encrypted payload retains the original workbook key and passes the usual import checks.
+const backupMagic = new TextEncoder().encode("REFEREE1");
+const backupOverhead = backupMagic.length + 16 + 12 + 16;
+function takePassphrase(repeat) {
+  const first = byId("backup-password"), second = byId("backup-repeat");
+  const password = first.value, matches = password === second.value;
+  first.value = second.value = "";
+  if (!globalThis.crypto?.subtle) throw Error("this browser cannot use encrypted backups here");
+  if (password.trim().length < 12) throw Error("enter a passphrase of at least 12 characters");
+  if (repeat && !matches) throw Error("the two passphrases differ");
+  return password;
+}
+async function backupKey(password, salt, usage) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {name:"PBKDF2", salt, iterations:600000, hash:"SHA-256"}, material,
+    {name:"AES-GCM", length:256}, false, [usage]);
+}
+byId("export-encrypted").addEventListener("click", async () => {
+  const button = byId("export-encrypted");
+  button.disabled = true;
+  try {
+    const password = takePassphrase(true);
+    const payload = new TextEncoder().encode(serializeWorkbook(state));
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const secret = await backupKey(password, salt, "encrypt");
+    const sealed = await crypto.subtle.encrypt({name:"AES-GCM", iv, additionalData:backupMagic}, secret, payload);
+    downloadBlob(new Blob([backupMagic, salt, iv, sealed], {type:"application/octet-stream"}), "review-workbook.referee");
+    status("encrypted download requested for the draft at the time you clicked. verify the download and keep the passphrase separately.");
+  } catch (error) {
+    status("encrypted export failed. "+error.message+". no plain copy was downloaded.");
+  } finally { button.disabled = false; }
+});
+async function openBackup(file) {
+  if (file.size > MAX_WORKBOOK_BYTES + backupOverhead) throw Error("workbook exceeds the 1 mb limit");
+  const data = new Uint8Array(await file.arrayBuffer());
+  const encrypted = backupMagic.every((value, i) => data[i] === value);
+  if (!encrypted) {
+    if (/\.referee$/i.test(file.name || "")) throw Error("invalid encrypted backup");
+    if (file.size > MAX_WORKBOOK_BYTES) throw Error("workbook exceeds the 1 mb limit");
+    return file.text();
+  }
+  if (data.length <= backupOverhead) throw Error("incomplete encrypted backup");
+  const password = takePassphrase(false);
+  const salt = data.slice(8,24), iv = data.slice(24,36);
+  const secret = await backupKey(password, salt, "decrypt");
+  try {
+    const payload = await crypto.subtle.decrypt({name:"AES-GCM", iv, additionalData:backupMagic}, secret, data.slice(36));
+    return new TextDecoder("utf-8", {fatal:true}).decode(payload);
+  } catch {
+    throw Error("incorrect passphrase or damaged encrypted backup");
+  }
+}
+byId("import-button").addEventListener("click",()=>byId("import-file").click());
+byId("import-file").addEventListener("change",async()=>{
+  const input=byId("import-file"),file=input.files[0];
+  if(!file)return;
+  const before = JSON.stringify(state);
+  try{
+    const imported=validate(JSON.parse(await openBackup(file)));
+    serializeWorkbook(imported);
+    if (before !== JSON.stringify(state)) throw Error("draft changed during import");
+    if(confirm(sessionOnly.checked
+      ? "replace the draft in this tab only? earlier browser copies remain. back up current edits first."
+      : "replace this local draft with the imported workbook? restored notes are saved unencrypted in this browser when available. export first if needed.")){
+      if (!sessionOnly.checked && storageReadable && !storageIsCurrent()) return;
+      state = imported;
+      save(true);
+      render();
+    }
+  }catch(error){status("import rejected. "+error.message+". the current draft is still available.");}
+  finally{input.value="";byId("backup-password").value=byId("backup-repeat").value="";}
+});
+byId("clear").addEventListener("click", () => {
+  if (sessionOnly.checked) {
+    if (!confirm("clear this tab only? any earlier browser copy remains. save a backup first.")) return;
+    state = {version: 1, review_key: key, fields: {}, observations: []};
+    byId("backup-password").value=byId("backup-repeat").value="";
+    render();
+    status(sessionNotice);
+    return;
+  }
+  if (!confirm("clear this browser draft? exported files are kept.") || !storageIsCurrent()) return;
+  try {
+    localStorage.removeItem(storageKey);
+  } catch (error) {
+    status("browser storage could not clear the draft. your edits are still in this tab.");
+    return;
+  }
+  lastStoredValue = null;
+  byId("backup-password").value=byId("backup-repeat").value="";
+  clearRecovery();
+  state = {version: 1, review_key: key, fields: {}, observations: []};
+  render();
+  status("local draft cleared.");
+});
+function reviewDocx(parts) {
+  const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const relations = "http://schemas.openxmlformats.org/package/2006/relationships";
+  const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>';
+  const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
+  const escape = value => value
+    .replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "\uFFFD")
+    .replace(/[&<>"']/g, character => entities[character]);
+  const paragraphs = parts.map(({ kind, text }) => {
+    const style = kind === "title" ? "Title" : kind === "heading" ? "Heading1" : "Normal";
+    const run = text.split(/(\r\n?|\n|\t)/).map(segment => {
+      if (segment === "\t") return "<w:tab/>";
+      if (/^[\r\n]/.test(segment)) return "<w:br/>";
+      return `<w:t xml:space="preserve">${escape(segment)}</w:t>`;
+    }).join("");
+    return `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr><w:r>${run}</w:r></w:p>`;
+  }).join("");
+  const styles = `<w:styles xmlns:w="${word}">
+    <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+      <w:name w:val="Normal"/><w:qFormat/>
+      <w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr>
+      <w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/>
+        <w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
+    </w:style>
+    <w:style w:type="paragraph" w:styleId="Title">
+      <w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>
+      <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:after="180"/></w:pPr>
+      <w:rPr><w:b/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>
+    </w:style>
+    <w:style w:type="paragraph" w:styleId="Heading1">
+      <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>
+      <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr>
+      <w:rPr><w:b/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr>
+    </w:style>
+  </w:styles>`;
+  const partsXml = {
+    "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+      <Default Extension="xml" ContentType="application/xml"/>
+      <Override PartName="/word/document.xml" ContentType="${mime}.main+xml"/>
+      <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+    </Types>`,
+    "_rels/.rels": `<Relationships xmlns="${relations}">
+      <Relationship Id="rId1" Type="${office}/officeDocument" Target="word/document.xml"/>
+    </Relationships>`,
+    "word/document.xml": `<w:document xmlns:w="${word}"><w:body>${paragraphs || "<w:p/>"}
+      <w:sectPr><w:pgSz w:w="12240" w:h="15840"/>
+        <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>
+      </w:sectPr></w:body></w:document>`,
+    "word/_rels/document.xml.rels": `<Relationships xmlns="${relations}">
+      <Relationship Id="rId1" Type="${office}/styles" Target="styles.xml"/>
+    </Relationships>`,
+    "word/styles.xml": styles,
+  };
+
+  function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xEDB88320 : 0);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  const encoder = new TextEncoder();
+  const fileRecords = [];
+  const directory = [];
+  let offset = 0, directorySize = 0;
+  const zipVersion = 20, utf8Flag = 0x0800, fixedDate = 0x0021;
+  for (const [path, content] of Object.entries(partsXml)) {
+    const name = encoder.encode(path);
+    const data = encoder.encode(xml + content);
+    const crc = crc32(data);
+    const file = new Uint8Array(30 + name.length);
+    const entry = new Uint8Array(46 + name.length);
+    if (offset + file.length + data.length > 0xFFFFFFFF) throw new RangeError("Word document exceeds the ZIP size limit.");
+
+    // ZIP local record. Compression method, time and extra fields are zero.
+    const local = new DataView(file.buffer);
+    local.setUint32(0, 0x04034B50, true);
+    local.setUint16(4, zipVersion, true);
+    local.setUint16(6, utf8Flag, true);
+    local.setUint16(12, fixedDate, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, name.length, true);
+    file.set(name, 30);
+    fileRecords.push(file, data);
+
+    // ZIP central directory entry with the corresponding local-record offset.
+    const central = new DataView(entry.buffer);
+    central.setUint32(0, 0x02014B50, true);
+    central.setUint16(4, zipVersion, true);
+    central.setUint16(6, zipVersion, true);
+    central.setUint16(8, utf8Flag, true);
+    central.setUint16(14, fixedDate, true);
+    central.setUint32(16, crc, true);
+    central.setUint32(20, data.length, true);
+    central.setUint32(24, data.length, true);
+    central.setUint16(28, name.length, true);
+    central.setUint32(42, offset, true);
+    entry.set(name, 46);
+    directory.push(entry);
+    directorySize += entry.length;
+    offset += file.length + data.length;
+  }
+
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054B50, true);
+  end.setUint16(8, directory.length, true);
+  end.setUint16(10, directory.length, true);
+  end.setUint32(12, directorySize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...fileRecords, ...directory, end.buffer], { type: mime });
+}
+
+const submissionAudiences = {
+  authors: {field: "report", title: "Comments to the Authors", filename: "review-comments-to-authors.docx"},
+  editor: {field: "editor_note", title: "Confidential Comments to the Editor", filename: "review-confidential-comments-to-editor.docx"},
+};
+
+function selectedSubmission() {
+  const audience = byId("submission-audience").value === "editor" ? "editor" : "authors";
+  const target = submissionAudiences[audience];
+  const text = (state.fields[target.field] || "").replace(/\r\n?/g, "\n");
+  return {...target, text, ready: Boolean(text.trim())};
+}
+
+function privacyFindings(submission) {
+  const text = submission.text.normalize("NFKC");
+  const signals = [
+    ["email or account handle", /@[\p{L}\p{N}_.-]+/u],
+    ["link or researcher identifier", /(?:https?:\/\/|www\.|\borcid\b|\b\d{4}-\d{4}-\d{4}-\d{3}[\dX]\b)/i],
+    ["local path", /(?:file:\/\/|\/(?:home|users|private|volumes|tmp)\/|~\/|[a-z]:[\\/]|\\\\[^\\\s]+\\)/i],
+    ["possible signature", /^(?:[ \t]*(?:dr\.?|prof(?:essor)?\.?|sincerely|regards|best wishes|kind regards|signed|reviewer name|yours truly)\b|[ \t]*[-–—]{2,})/im],
+    ["affiliation or self-reference", /\b(?:university|department of|institute of|my (?:previous|prior|published|own)|our (?:lab|group|previous|prior|published|own)|i am (?:a|the|an))\b/i],
+    ["hidden text controls", /[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/],
+  ];
+  const findings = signals.filter(([, pattern]) => pattern.test(text)).map(([label]) => label);
+  if (submission.field === "report") {
+    const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim();
+    const editor = normalize(state.fields.editor_note || "");
+    if ((editor && normalize(text).includes(editor)) || /confidential comments? to (the )?editor|dear editor/i.test(text))
+      findings.push("possible confidential editor text");
+  }
+  return findings.length ? "review before sharing — " + findings.join(", ") + "." : "no common identity markers detected.";
+}
+function allowSubmission(submission, destination) {
+  if (!submission.ready) return false;
+  if (storageReadable && !storageIsCurrent()) {
+    byId("submission-status").textContent = "cannot verify this draft against browser storage. export a private backup and reopen the saved draft before submission.";
+    return false;
+  }
+  const warning = destination === "clipboard"
+    ? "clipboard history, other apps or synced devices may keep this text. clear it after pasting."
+    : destination === "pdf"
+      ? "disable headers and footers. inspect the saved pdf for identifying details."
+      : "check the file properties again after editing in word.";
+  const ok = confirm(submission.title + "\n\n" + privacyFindings(submission) + "\n" + warning +
+    "\n\ncontinue to " + destination + " only if you have checked the audience and removed identifying or misplaced confidential text.");
+  if (!ok) byId("submission-status").textContent = "cancelled. check your comments before sharing.";
+  return ok;
+}
+
+function renderSubmission() {
+  const submission = selectedSubmission();
+  byId("blind-check").hidden = !submission.ready;
+  byId("blind-findings").textContent = submission.ready ? privacyFindings(submission) : "";
+  byId("submission-title").textContent = submission.title;
+  byId("submission-text").textContent = submission.ready ? submission.text : "";
+  byId("submission-document").hidden = !submission.ready;
+  byId("submission-empty").hidden = submission.ready;
+  byId("submission-empty").textContent = submission.field === "report"
+    ? "write your comments to the authors above to preview them here."
+    : "write your confidential editor comments above to preview them here.";
+  for (const id of ["copy-submission", "export-docx", "print-submission"]) {
+    byId(id).disabled = !submission.ready;
+  }
+  byId("submission-status").textContent = "";
+}
+
+byId("submission-audience").addEventListener("change", renderSubmission);
+byId("copy-submission").addEventListener("click", async () => {
+  const submission = selectedSubmission();
+  if (!allowSubmission(submission, "clipboard")) return;
+  try {
+    await navigator.clipboard.writeText(submission.text);
+    const destination = submission.field === "report" ? "comments to the authors" : "confidential comments to the editor";
+    byId("submission-status").textContent = `copied ${destination}. paste into the matching journal field.`;
+  } catch (error) {
+    byId("submission-status").textContent = "automatic copy is unavailable. select the preview text and copy it manually.";
+  }
+});
+byId("export-docx").addEventListener("click", () => {
+  const submission = selectedSubmission();
+  if (!allowSubmission(submission, "word")) return;
+  try {
+    const parts = [{kind: "title", text: submission.title}];
+    for (const paragraph of submission.text.split("\n\n")) parts.push({kind: "paragraph", text: paragraph});
+    downloadBlob(reviewDocx(parts), submission.filename);
+  } catch (error) {
+    byId("submission-status").textContent = "word export failed. your draft is still available in the workbook.";
+  }
+});
+byId("print-submission").addEventListener("click", () => {
+  const submission = selectedSubmission();
+  if (!allowSubmission(submission, "pdf")) return;
+  const printWindow = window.open("about:blank", "_blank");
+  if (!printWindow) {
+    byId("submission-status").textContent = "the browser blocked the print tab. allow it for this workbook or download the word file.";
+    return;
+  }
+  try {
+    printWindow.opener = null;
+    const page = printWindow.document;
+    page.title = submission.title;
+    page.documentElement.lang = "en";
+    const heading = page.createElement("h1");
+    heading.textContent = submission.title;
+    const comments = page.createElement("div");
+    comments.textContent = submission.text;
+    const style = page.createElement("style");
+    style.textContent = `@page { margin: 18mm }
+      body { margin: 0; color: black; font: 11pt/1.5 system-ui, sans-serif }
+      h1 { font-size: 16pt; break-after: avoid }
+      div { white-space: pre-wrap; overflow-wrap: anywhere; orphans: 3; widows: 3 }`;
+    page.head.append(style);
+    page.body.replaceChildren(heading, comments);
+    printWindow.focus();
+    printWindow.print();
+  } catch (error) {
+    printWindow.close();
+    byId("submission-status").textContent = "the browser could not open the print preview. download the word file to make a pdf.";
+  }
+});
+
+// A review's opaque key lives in the URL fragment. Section jumps must leave it there.
+for (const link of document.querySelectorAll('header nav a[href^="#"]')) {
+  link.addEventListener("click", event => {
+    const section = byId(link.getAttribute("href").slice(1));
+    if (!section) return;
+    event.preventDefault();
+    section.tabIndex = -1;
+    section.focus({preventScroll: true});
+    section.scrollIntoView();
+  });
+}
+
+render();
+</script></body></html>

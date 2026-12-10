@@ -1,0 +1,67 @@
+# Track only release inputs. Keep generated and dropped review files out of Git.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/Enable-Auto-Update.command
+!/Index Tools/
+!/examples/
+!/tests/
+/Index Tools/*
+!/Index Tools/README.md
+!/Index Tools/Review-Entry-Template.txt
+!/Index Tools/Reviewer-Methodological-Guide.md
+!/Index Tools/Source/
+/Index Tools/Source/*
+!/Index Tools/Source/build_index.py
+!/Index Tools/Source/install_watcher.py
+!/Index Tools/Source/index.html
+!/Index Tools/Source/PDFHeaders.m
+!/Index Tools/Source/review_workflow.py
+!/Index Tools/Source/manage_reviews.py
+!/Index Tools/Source/reviewer_helper.html
+/examples/*
+!/examples/review.txt
+/tests/*
+!/tests/test_peer_review_index.py
+!/tests/test_release_setup.py
+!/tests/test_review_workflow.py
+!/tests/test_review_intake.py
+!/tests/test_index.mjs
+!/tests/test_workbook.mjs
+!/Index Tools/Mac App/
+/Index Tools/Mac App/*
+!/Index Tools/Mac App/assistant.h
+!/Index Tools/Mac App/assistant.m
+!/Index Tools/Mac App/build-app.sh
+!/Index Tools/Mac App/drafts.h
+!/Index Tools/Mac App/drafts.m
+!/Index Tools/Mac App/evidence.h
+!/Index Tools/Mac App/evidence.m
+!/Index Tools/Mac App/identity.h
+!/Index Tools/Mac App/identity.m
+!/Index Tools/Mac App/inference.h
+!/Index Tools/Mac App/inference.m
+!/Index Tools/Mac App/localmodel.h
+!/Index Tools/Mac App/localmodel.m
+!/Index Tools/Mac App/loopback.h
+!/Index Tools/Mac App/loopback.m
+!/Index Tools/Mac App/methods.js
+!/Index Tools/Mac App/peer-review.icns
+!/Index Tools/Mac App/peer-review.m
+!/Index Tools/Mac App/plan.h
+!/Index Tools/Mac App/plan.m
+!/Index Tools/Mac App/reader.h
+!/Index Tools/Mac App/reader.m
+!/Index Tools/Mac App/report.h
+!/Index Tools/Mac App/report.m
+!/Index Tools/Mac App/workspace.h
+!/Index Tools/Mac App/workspace.html
+!/Index Tools/Mac App/workspace.js
+!/Index Tools/Mac App/workspace.m
+!/tests/test_mac_app.mjs
+!/tests/test_mac_install.py
+!/tests/test_draft_vault.py
+!/tests/test_report_privacy.py
+!/SECURITY.md
+!/PRIVACY.md

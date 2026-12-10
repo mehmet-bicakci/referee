@@ -1,0 +1,17 @@
+#import <Foundation/Foundation.h>
+
+@interface ReviewDraftStore : NSObject
+- (instancetype)initWithRoot:(NSURL *)root key:(NSString *)key;
+// A successful first load atomically encrypts a validated legacy draft and its history.
+// Load once before editing. A new review returns an empty dictionary.
+- (NSDictionary *)loadDraft:(NSError **)error;
+- (BOOL)saveDraft:(NSDictionary *)draft error:(NSError **)error;
+- (NSArray *)history;
+// Reading a version never replaces the current draft. Save explicitly to restore.
+- (NSDictionary *)version:(NSString *)identifier;
+@end
+
+// Portable native backup v1: raw bytes, independent of the login keychain.
+// Callers choose a strong passphrase and handle nil on any failure.
+NSData *SealReviewBackup(NSData *bytes, NSString *password);
+NSData *OpenReviewBackup(NSData *bytes, NSString *password);

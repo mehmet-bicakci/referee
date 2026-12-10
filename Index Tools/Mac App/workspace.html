@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>referee · review workspace</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#fff,#212629);--ink:light-dark(#192e31,#eef4f3);--quiet:light-dark(#52696a,#adc1c0);--line:light-dark(#d5dedd,#455352);--wash:light-dark(#f4f7f6,#18201f);--accent:light-dark(#006a62,#83d8c8);--soft:light-dark(#e2f2ed,#203e3b);font:14px/1.48 -apple-system,sans-serif;color:var(--ink);background:var(--wash)}
+*{box-sizing:border-box}body{margin:0}header{background:var(--paper);border-bottom:1px solid var(--line);padding:16px 21px 0;position:sticky;top:0;z-index:2}
+h1{font-size:17px;font-weight:625;margin:4px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2{font-size:19px;letter-spacing:-.3px;margin:0 0 10px}h3{font-size:15px;margin:0 0 6px}
+small,.hint{color:var(--quiet);font-size:12px}p{margin:6px 0 12px}nav,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.between{justify-content:space-between}nav{gap:16px}nav button{padding:7px 0 10px;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--quiet)}
+nav button[aria-current=true]{border-color:var(--accent);color:var(--accent);font-weight:650}
+button,input,textarea,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px 10px;max-width:100%}
+button,select{cursor:pointer;font-size:13px;font-weight:500}button:hover{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
+.primary{background:#006a62;color:white;border-color:#006a62}.primary:hover{background:#00514a}
+button.link{padding:2px 0;color:var(--accent);border:0;background:transparent;text-align:left}button.link:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{max-width:870px;margin:auto;padding:20px 20px 60px}section{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:16px;margin:0 0 14px;overflow-wrap:anywhere}
+label{display:block;font-weight:550;font-size:13px;margin:9px 0 5px}
+textarea,input:not([type=checkbox]){width:100%;font-weight:400;font-size:14px;line-height:1.55}
+textarea{display:block;resize:vertical;min-height:75px}select{max-width:100%;text-overflow:ellipsis}
+summary{font-weight:600;cursor:pointer;padding:4px 0}.note{font-weight:550;font-size:15px}
+.chip{color:var(--accent);background:var(--soft);border:0;padding:4px 9px;border-radius:20px}
+.flow{margin-top:10px}.result{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--wash);border-radius:8px;max-height:350px;overflow:auto;user-select:text}
+#notice{font-size:13px;color:var(--accent);padding:7px 0;max-height:86px;overflow:auto}#notice:empty{display:none}
+#save{font-size:12px;font-weight:500;color:var(--accent)}#save.error{color:light-dark(#a12713,#ffad9c)}
+strong{font-weight:600}.wide{width:100%}input[type=checkbox]{accent-color:var(--accent)}.rule{border-top:1px solid var(--line);margin:14px 0}
+</style></head>
+<body><header>
+<div class="line between"><small id="meta"></small><span role="status" id="save">loading…</span></div>
+<h1 id="title"></h1><nav id="nav"></nav><div role="status" id="notice"></div>
+</header><main id="main"></main>
+<script>/*methods*/</script><script>/*workspace*/</script></body></html>
