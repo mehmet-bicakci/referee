@@ -24,9 +24,23 @@ summary{font-weight:600;cursor:pointer;padding:4px 0}.note{font-weight:550;font-
 #notice{font-size:13px;color:var(--accent);padding:7px 0;max-height:86px;overflow:auto}#notice:empty{display:none}
 #save{font-size:12px;font-weight:500;color:var(--accent)}#save.error{color:light-dark(#a12713,#ffad9c)}
 strong{font-weight:600}.wide{width:100%}input[type=checkbox]{accent-color:var(--accent)}.rule{border-top:1px solid var(--line);margin:14px 0}
+[hidden]{display:none!important}
+progress{accent-color:var(--accent);height:7px;display:block;margin:2px 0 12px}
+.planbar{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.planbar select{width:100%;min-width:0}
+.planbar input{min-width:0}
+.review-card{border-left:3px solid var(--accent)}
+.jump{display:block;width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere;margin-top:5px}
+.queue{max-height:250px;overflow:auto}
+.bookmarks button{white-space:normal;overflow-wrap:anywhere;text-align:left}
+.bookmarks small{font-variant-numeric:tabular-nums}
+.warning{border-left:3px solid light-dark(#af600f,#efa85f);background:var(--wash);padding:10px 12px;margin:10px 0;overflow-wrap:anywhere}
+dialog{max-height:85vh;overflow:auto;overflow-wrap:anywhere}
+dialog::backdrop{background:#0d202559}
+@media(max-width:500px){header{padding:10px 12px 0}main{padding:12px 10px 40px}section{padding:12px}nav{gap:11px}nav button{font-size:12px}.line{gap:6px}}
 </style></head>
 <body><header>
 <div class="line between"><small id="meta"></small><span role="status" id="save">loading…</span></div>
 <h1 id="title"></h1><nav id="nav"></nav><div role="status" id="notice"></div>
 </header><main id="main"></main>
-<script>/*methods*/</script><script>/*workspace*/</script></body></html>
+<script>/*methods*/</script><script>/*review-plan*/</script><script>/*workspace*/</script></body></html>

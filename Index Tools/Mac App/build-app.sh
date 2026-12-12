@@ -38,8 +38,8 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key><string>peer-review.icns</string>
     <key>CFBundleExecutable</key><string>peer-review</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>2</string>
-    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>1.2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
@@ -50,7 +50,7 @@ xcrun clang -fobjc-arc -O2 -mmacosx-version-min=14.0 -framework Cocoa \
     -framework Security -framework WebKit -framework PDFKit -framework Quartz -framework CoreText -framework CoreGraphics -framework UniformTypeIdentifiers \
     "$source_dir"/{peer-review,workspace,reader,drafts,evidence,assistant,report,plan,loopback,identity,inference,localmodel}.m -o "$bundle/Contents/MacOS/peer-review"
 mkdir -p "$bundle/Contents/Resources"
-cp "$source_dir"/{methods.js,workspace.js,workspace.html,peer-review.icns} "$bundle/Contents/Resources/"
+cp "$source_dir"/{methods.js,review-plan.js,workspace.js,workspace.html,peer-review.icns} "$bundle/Contents/Resources/"
 resources="$bundle/Contents/Resources"
 mkdir "$resources/Source"
 cp "$source_dir"/../Source/{build_index.py,manage_reviews.py,review_workflow.py,index.html,PDFHeaders.m,reviewer_helper.html} "$resources/Source/"

@@ -753,6 +753,51 @@ def initialize(root, timezone=None):
             write_atomic(config, json.dumps(initial, indent=2) + "\n")
 
 
+# Only replace published, unmodified workbooks on an explicit upgrade.
+# A routine rebuild must leave custom templates and earlier copies alone.
+WORKBOOK_RELEASES = {
+    "cf9db7681fc88a69b5ea0e4d28f483c65ec338dce35ed33603b1fd12f596fe84": "1.0",
+    "5101385a5232d906304c859b3cd0caa28a0bcb3cb333f97ed886328fa1b5f7e3": "1.1",
+}
+
+
+def update_workbook(root):
+    tools = root / TOOLS
+    target = tools / "Source/reviewer_helper.html"
+    source = SOURCE / target.name
+    if (tools.is_symlink() or target.parent.is_symlink() or target.is_symlink()
+            or not target.is_file() or source.is_symlink() or target.samefile(source)):
+        raise ValueError("use an existing archive with its own local workbook")
+    with open_archive_lock(tools / ".index.lock") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if target.stat().st_size > 2_000_000:
+            raise ValueError("unrecognized workbook, no changes made")
+        old = target.read_bytes()
+        new = source.read_bytes()
+        if old == new:
+            print("workbook already up to date")
+            return
+        version = WORKBOOK_RELEASES.get(hashlib.sha256(old).hexdigest())
+        if version is None:
+            raise ValueError("custom or unknown workbook preserved. compare with the new source manually")
+        backup = target.with_name(f"reviewer_helper.v{version}.bak")
+        if not new or b"prompt-tracker" not in new:
+            raise ValueError("the updated workbook source is incomplete")
+        replacement = new.decode("utf-8")
+        if backup.is_symlink() or (backup.exists() and
+                (not backup.is_file() or backup.stat().st_size != len(old) or backup.read_bytes() != old)):
+            raise ValueError("workbook backup already exists with different contents")
+        if not backup.exists():
+            with os.fdopen(os.open(backup, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as stream:
+                stream.write(old)
+                stream.flush()
+                os.fsync(stream.fileno())
+        if target.is_symlink() or target.read_bytes() != old or backup.read_bytes() != old:
+            raise ValueError("workbook changed during the upgrade. check the original and backup")
+        write_atomic(target, replacement)
+        print(f"updated workbook in place. previous version saved as {backup.name}")
+
+
 def ensure_helper_assets(root):
     for relative in ("Source/reviewer_helper.html", "Reviewer-Methodological-Guide.md"):
         source = SOURCE.parent / relative
@@ -812,6 +857,8 @@ def main():
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--init", action="store_true", help="create archive folders and build the first index.")
     mode.add_argument("--watch", action="store_true", help="refresh when archive files change.")
+    mode.add_argument("--update-workbook", action="store_true",
+                      help="replace a stock v1.0 or v1.1 workbook in place and keep a backup.")
     args = cli.parse_args()
     root = args.root.resolve()
     try:
@@ -823,6 +870,9 @@ def main():
             raise ValueError(f"use a real directory for {TOOLS}")
         if not tools.is_dir():
             raise ValueError("run with --init to create the archive folders first")
+        if args.update_workbook:
+            update_workbook(root)
+            return
         template_path(root)
         with pdf_reader(root, args.pdf_helper) as helper:
             if args.watch:

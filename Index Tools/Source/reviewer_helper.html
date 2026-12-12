@@ -8,6 +8,16 @@ button:disabled{opacity:.55;cursor:default}
 .field-tools{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:-6px}
 .field-tools button{background:transparent;color:#205e4b;text-decoration:underline;text-underline-offset:3px;padding:4px 0;font-size:13px}
 .field-tools button:disabled{text-decoration:none}
+.review-route{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.review-route h2{margin:0 auto 0 0}
+#prompt-meter{display:block;width:100%;margin:12px 0;accent-color:#205e4b}
+#prompt-tracker{padding:18px 22px}
+#prompt-tracker button{font-size:14px;padding:7px 12px}
+#prompt-jump{margin:0;max-width:100%;width:auto;min-width:0;flex:1 1 270px}
+.prompt-tools{padding:6px 0;margin:0 0 12px}
+.prompt-tools select{width:auto;margin:0 0 0 auto;font:14px system-ui,sans-serif;padding:6px 8px;max-width:100%}
+.prompt-tools select[data-mark=flag]{background:#fff3dc;color:#744713;border-color:#c9953a}
+#reading,#methods{scroll-margin:12px}
 #workbook-print-note{display:none}
 @media print{
   body{background:white;color:black}
@@ -15,7 +25,7 @@ button:disabled{opacity:.55;cursor:default}
   #workbook-print-note{display:block}
 }
 </style></head><body><main>
-<header><a href="../../Peer-Review-Index.html">← referee · review index</a><h1>referee · reviewer workbook</h1><p class="lede">organize your own reading, methodological assessment and comments. this helper does not read a manuscript, generate a review, score a paper or recommend an editorial decision.</p><p class="muted" id="review-key"></p><nav><a href="#setup">1 · setup</a><a href="#reading">2 · first read</a><a href="#methods">3 · methods</a><a href="#comments">4 · comments</a><a href="#checks">5 · final checks</a><a href="#submission">6 · preview and export</a></nav></header>
+<header><a href="../../Peer-Review-Index.html">← referee · review index</a><h1>referee · reviewer workbook</h1><p class="lede">organize your own reading, methodological assessment and comments. this helper does not read a manuscript, generate a review, score a paper or recommend an editorial decision.</p><p class="muted" id="review-key"></p><nav><a href="#prompt-tracker">focus and progress</a><a href="#setup">1 · setup</a><a href="#reading">2 · first read</a><a href="#methods">3 · methods</a><a href="#comments">4 · comments</a><a href="#checks">5 · final checks</a><a href="#submission">6 · preview and export</a></nav></header>
 <aside class="notice"><strong>check the venue's review policy</strong><p>keep manuscripts and review materials in approved storage. rules for external tools and permitted assistance vary by venue. confirm the current policy before sharing material or using assistance, and record any disclosure the venue requires.</p><p><a href="../Reviewer-Methodological-Guide.md">methodological guide and policy sources</a></p></aside>
 <section class="card"><h2>your private working notes</h2>
   <p>drafts use unencrypted browser storage where available. your browser, operating system or folder may sync independently. anyone with access to this profile may read your notes. use approved private storage.</p>
@@ -55,6 +65,25 @@ button:disabled{opacity:.55;cursor:default}
   <p class="muted">clean up empties one field. undo and hidden fields are available in this tab until reload or draft replacement. hiding keeps the text in your draft and exports.</p>
 </section>
 <section class="card" id="setup"><h2>1 · setup and permission</h2><div class="grid"><label>review round or private label<input data-field="private_label" placeholder="optional; stored in your private draft"></label><label>journal policy checked on<input data-field="policy_checked_on" type="date"></label><label>policy source<input data-field="policy_source" type="url" placeholder="official journal or publisher URL"></label><label>study design<select data-field="study_design"><option value="">select the relevant branch</option><option>randomized or intervention</option><option>observational or longitudinal</option><option>psychometric or cross-cultural</option><option>systematic review or meta-analysis</option><option>qualitative</option><option>mixed methods</option><option>prediction or machine learning</option><option>other or conceptual</option></select></label></div><label>scope, expertise, conflicts and permitted assistance<textarea data-field="scope" placeholder="record the editor's remit, expertise limits, conflicts and applicable policy. obtain clarification when needed."></textarea></label></section>
+<section class="card" id="prompt-tracker" aria-labelledby="prompt-heading">
+  <div class="review-route">
+    <h2 id="prompt-heading">reading and methods</h2>
+    <span id="prompt-count" role="status"></span>
+  </div>
+  <progress id="prompt-meter" aria-label="reviewed prompts" max="6" value="0"></progress>
+  <div class="review-route">
+    <select id="prompt-jump" aria-label="focus on one prompt"></select>
+    <button type="button" class="secondary" id="prompt-previous" aria-keyshortcuts="Alt+Shift+ArrowLeft">previous</button>
+    <button type="button" class="secondary" id="prompt-next" aria-keyshortcuts="Alt+Shift+ArrowRight">next</button>
+  </div>
+  <div class="actions">
+    <button type="button" id="prompt-open">next unanswered</button>
+    <button type="button" class="secondary" id="prompt-flag">next flagged</button>
+    <button type="button" class="secondary" id="prompt-resume" hidden>resume last edit</button>
+  </div>
+  <p class="muted">choose a prompt to focus or select all prompts to see the full plan. use alt + shift + ← or → outside the text boxes to move between prompts.</p>
+  <p class="muted">notes, flags and review marks stay in the private workbook. a written note counts as reviewed unless flagged. editing a note clears a no concern or not applicable mark.</p>
+</section>
 <section class="card" id="reading"><h2>2 · first read in your own words</h2><label>research question and principal claim<textarea data-field="question" placeholder="what does the paper claim, for whom, and under which conditions?"></textarea></label><label>design, population and intended inference<textarea data-field="design" placeholder="distinguish descriptive, associational, predictive and causal aims; identify the target population and estimand where applicable."></textarea></label><label>contribution and strengths<textarea data-field="strengths" placeholder="record the contribution before investigating weaknesses."></textarea></label><label>initial uncertainties to resolve<textarea data-field="uncertainties" placeholder="missing information is not proof that a procedure was omitted."></textarea></label></section>
 <section class="card" id="methods"><h2>3 · methodological examination</h2><p>follow the branch appropriate to the design. reporting checklists prompt questions; they do not establish validity or yield an overall quality score.</p><div id="design-prompt" class="notice"></div><label>methods and claim-to-evidence notes<textarea data-field="methods" placeholder="check sampling, measurement, design alignment, analysis, uncertainty, robustness and scope of conclusions. distinguish observed defects from questions requiring clarification."></textarea></label><label>ethics, transparency and access constraints<textarea data-field="ethics" placeholder="record only what you can support; data sharing may be constrained by consent, privacy or law."></textarea></label><details><summary>safe public-method learning prompt</summary><p>use a general question and a synthetic example without manuscript text, unpublished numbers, identities, figures or reviewer comments. independently check the answer against primary methodological sources.</p><pre>explain [methodological principle] for [general study design], using only public sources and a fictional example. distinguish assumptions, estimands, failure modes and uncertainty. cite primary guidance that i can verify. do not infer anything about a specific manuscript or draft a reviewer report.</pre></details></section>
 <section class="card" id="comments"><h2>4 · evidence-based observations and remedies</h2><p>write each observation yourself. give a traceable location, explain the consequence and request a proportionate remedy. separate essential validity issues from optional preferences.</p><div id="observations"></div><button type="button" id="add-observation">add an observation</button><label>comments to the authors<textarea data-field="report" style="min-height:220px" placeholder="write your report in your own words. suggested structure: summary, major points, and minor points."></textarea></label><label>confidential comments to the editor<textarea data-field="editor_note" placeholder="use confidential editor channels for sensitive concerns; do not paste this into an external ai tool."></textarea></label><label>assistance disclosure, if applicable<textarea data-field="disclosure" placeholder="record the actual permitted tool/version and purpose. preserve the original human-written text if language polishing is allowed."></textarea></label></section>
@@ -298,15 +327,114 @@ function renderObservations() {
     box.append(card);
   });
 }
+// Focus changes visibility only. Both views share each original field and its undo history.
+const corePrompts = ["question", "design", "strengths", "uncertainties", "methods", "ethics"];
+const reviewMarks = new Map([["", "based on note"], ["flag", "flag for later"],
+  ["clear", "reviewed · no concern"], ["na", "not applicable"]]);
+const promptViews = new Map();
+const jump = byId("prompt-jump");
+let focusedPrompt = "";
+function optionFor(select, value, text) {
+  const option = document.createElement("option");
+  option.textContent = text;
+  option.value = value;
+  select.append(option);
+  return option;
+}
+optionFor(jump, "", "all prompts");
+function registerPrompt(name, input, title, wrapper) {
+  const mark = document.createElement("select");
+  mark.setAttribute("aria-label", "private review mark · " + title);
+  for (const [value, text] of reviewMarks) optionFor(mark, value, text);
+  mark.addEventListener("change", () => {
+    if (!reviewMarks.has(mark.value)) return;
+    if (mark.value) (state.review_marks ??= {})[name] = mark.value;
+    else if (state.review_marks) delete state.review_marks[name];
+    state.last_prompt = name;
+    save();
+    updatePrompts();
+  });
+  const tools = wrapper.children[1];
+  // Keep the existing field tools and their button order intact.
+  tools.className += " prompt-tools";
+  tools.append(mark);
+  const section = name === "methods" || name === "ethics" ? "methods" : "reading";
+  promptViews.set(name, {input, wrapper, mark, section, title, option: optionFor(jump, name, title)});
+}
+function promptState(name) {
+  return state.review_marks?.[name] || (state.fields[name]?.trim() ? "written" : "open");
+}
+function updatePrompts() {
+  let reviewed = 0, flagged = 0;
+  for (const [name, view] of promptViews) {
+    const current = promptState(name);
+    if (current === "flag") flagged++;
+    else if (current !== "open") reviewed++;
+    view.mark.value = view.mark.dataset.mark = state.review_marks?.[name] || "";
+    const status = current === "flag" ? "flagged" : reviewMarks.get(current) || current;
+    const caption = view.title + " · " + status;
+    if (view.option.textContent !== caption) view.option.textContent = caption;
+    view.wrapper.hidden = !!focusedPrompt && name !== focusedPrompt;
+  }
+  jump.value = focusedPrompt;
+  for (const id of ["reading", "methods"]) byId(id).hidden = !!focusedPrompt && promptViews.get(focusedPrompt).section !== id;
+  const total = corePrompts.length;
+  const index = corePrompts.indexOf(focusedPrompt);
+  byId("prompt-count").textContent = reviewed + " of " + total + " reviewed · " + flagged + " flagged";
+  byId("prompt-meter").value = reviewed;
+  byId("prompt-previous").disabled = index <= 0;
+  byId("prompt-next").disabled = index === total - 1;
+  byId("prompt-open").disabled = reviewed + flagged === total;
+  byId("prompt-flag").disabled = !flagged;
+  byId("prompt-resume").hidden = !state.last_prompt || state.last_prompt === focusedPrompt;
+}
+function showPrompt(name, moveFocus = true) {
+  if (name && !promptViews.has(name)) return;
+  focusedPrompt = name || "";
+  updatePrompts();
+  if (!focusedPrompt || !moveFocus) return;
+  const {input} = promptViews.get(name);
+  resetFieldTools.get(name)(true);
+  byId("prompt-tracker").scrollIntoView({block:"start"});
+  input.focus();
+}
+function seekPrompt(wanted) {
+  const start = corePrompts.indexOf(focusedPrompt || state.last_prompt);
+  for (let i = 1; i <= corePrompts.length; i++) {
+    const name = corePrompts[(start + i) % corePrompts.length];
+    if (promptState(name) === wanted) return showPrompt(name);
+  }
+}
+function stepPrompt(delta) {
+  const name = corePrompts[corePrompts.indexOf(focusedPrompt) + delta];
+  if (name) showPrompt(name);
+}
+jump.addEventListener("change", () => showPrompt(jump.value));
+byId("prompt-previous").addEventListener("click", () => stepPrompt(-1));
+byId("prompt-next").addEventListener("click", () => stepPrompt(1));
+byId("prompt-open").addEventListener("click", () => seekPrompt("open"));
+byId("prompt-flag").addEventListener("click", () => seekPrompt("flag"));
+byId("prompt-resume").addEventListener("click", () => showPrompt(state.last_prompt));
+for (const id of ["prompt-tracker", "reading", "methods"]) {
+  byId(id).addEventListener("keydown", event => {
+    if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (event.target?.tagName === "TEXTAREA" || event.target?.tagName === "INPUT") return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    stepPrompt(event.key === "ArrowLeft" ? -1 : 1);
+  });
+}
 function render(){
+  showPrompt("", false);
   byId("restore-plan").hidden = !state.previous_plan;
   byId("restore-plan").textContent = "undo reset / swap plans";
   for(const input of fields){const value=state.fields[input.dataset.field];if(input.type==="checkbox")input.checked=value===true;else input.value=typeof value==="string"?value:"";}byId("design-prompt").textContent=prompts[state.fields.study_design]||"select a study design above for focused methodological questions.";renderObservations();renderSubmission();}
-const planFields = new Set(["question", "design", "strengths", "uncertainties", "methods", "ethics",
+const planFields = new Set([...corePrompts,
   ...fields.filter(input => input.type === "checkbox").map(input => input.dataset.field)]);
 function planOf(workbook) {
   const values = Object.entries(workbook.fields).filter(([name]) => planFields.has(name));
-  return {fields: Object.fromEntries(values), observations: workbook.observations};
+  return {fields: Object.fromEntries(values), observations: workbook.observations,
+    review_marks: workbook.review_marks, last_prompt: workbook.last_prompt};
 }
 function resetTools() {
   for (const reset of resetFieldTools.values()) reset();
@@ -318,10 +446,11 @@ function changePlan(restore) {
   if (!next) return;
   const answers = Object.values(current.fields).filter(value => typeof value === "string" && value).length;
   const checked = Object.values(current.fields).filter(value => value === true).length;
-  const counts = answers + " notes, " + current.observations.length + " observations, " + checked + " checks.";
+  const marks = Object.keys(current.review_marks || {}).length;
+  const counts = answers + " notes, " + marks + " review marks, " + current.observations.length + " observations, " + checked + " checks.";
   const preview = restore ? "swap the current plan with the saved plan?" : "reset the first read, methods, observations and checks?";
   const warning = !restore && state.previous_plan ? " this replaces the previous undo copy. back up first." : "";
-  if (!restore && !answers && !checked && !current.observations.length) {
+  if (!restore && !answers && !checked && !current.observations.length && !marks) {
     byId("plan-status").textContent = "the plan is already empty.";
     return;
   }
@@ -332,7 +461,8 @@ function changePlan(restore) {
   }
   const retained = Object.entries(state.fields).filter(([name]) => !planFields.has(name));
   const candidate = {...state, previous_plan: current, fields: {...Object.fromEntries(retained), ...next.fields},
-    observations: next.observations, updated_at: new Date().toISOString()};
+    observations: next.observations, review_marks: next.review_marks, last_prompt: next.last_prompt,
+    updated_at: new Date().toISOString()};
   try {
     serializeWorkbook(candidate);
   } catch (error) {
@@ -378,9 +508,23 @@ function validate(value, allowPlan = true){
     }
     safe.observations.push(item);
   }
+  if (value.review_marks !== undefined) {
+    const marks = value.review_marks;
+    if (!marks || typeof marks !== "object" || Array.isArray(marks)) throw Error("invalid review marks");
+    safe.review_marks = {};
+    for (const [name, mark] of Object.entries(marks)) {
+      if (!corePrompts.includes(name) || !mark || !reviewMarks.has(mark)) throw Error("invalid review mark");
+      safe.review_marks[name] = mark;
+    }
+  }
+  if (value.last_prompt !== undefined) {
+    if (!corePrompts.includes(value.last_prompt)) throw Error("invalid last prompt");
+    safe.last_prompt = value.last_prompt;
+  }
   if (allowPlan && value.previous_plan !== undefined) {
     const plan = value.previous_plan;
-    safe.previous_plan = planOf(validate({version: 1, review_key: key, fields: plan?.fields, observations: plan?.observations}, false));
+    safe.previous_plan = planOf(validate({version: 1, review_key: key, fields: plan?.fields, observations: plan?.observations,
+      review_marks: plan?.review_marks, last_prompt: plan?.last_prompt}, false));
   }
   return safe;
 }
@@ -407,8 +551,13 @@ for (const input of fields) {
   const name = input.dataset.field;
   const update = () => {
     state.fields[name] = input.type === "checkbox" ? input.checked : input.value;
+    if (promptViews.has(name)) {
+      state.last_prompt = name;
+      if (state.review_marks && state.review_marks[name] !== "flag") delete state.review_marks[name];
+      updatePrompts();
+    }
     save();
-    if (["report", "editor_note"].includes(name)) renderSubmission();
+    if (["report", "editor_note"].includes(name) || promptViews.has(name)) renderSubmission();
     if (name === "study_design") byId("design-prompt").textContent = prompts[input.value] || "select a study design above.";
   };
   input.addEventListener("input", update);
@@ -416,7 +565,10 @@ for (const input of fields) {
   const label = input.parentElement;
   const parent = label.parentElement;
   const next = label.nextSibling;
-  parent.insertBefore(editableField(label, input, input, name, label.textContent.trim(), update), next);
+  const title = label.textContent.trim();
+  const wrapper = editableField(label, input, input, name, title, update);
+  if (corePrompts.includes(name)) registerPrompt(name, input, title, wrapper);
+  parent.insertBefore(wrapper, next);
 }
 byId("workbook").addEventListener("submit",event=>event.preventDefault());
 byId("add-observation").addEventListener("click",()=>{
@@ -696,10 +848,16 @@ function privacyFindings(submission) {
     ["hidden text controls", /[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/],
   ];
   const findings = signals.filter(([, pattern]) => pattern.test(text)).map(([label]) => label);
+  const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim();
+  const outgoing = normalize(text);
+  // Only surface the warning, never show private passages in an audience preview.
+  if ([state, state.previous_plan].some(plan => plan && corePrompts.some(name => {
+    const note = normalize(plan.fields[name] || "");
+    return note.length >= 16 && outgoing.includes(note);
+  }))) findings.push("possible private reading or methods note");
   if (submission.field === "report") {
-    const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim();
     const editor = normalize(state.fields.editor_note || "");
-    if ((editor && normalize(text).includes(editor)) || /confidential comments? to (the )?editor|dear editor/i.test(text))
+    if ((editor && outgoing.includes(editor)) || /confidential comments? to (the )?editor|dear editor/i.test(text))
       findings.push("possible confidential editor text");
   }
   return findings.length ? "review before sharing — " + findings.join(", ") + "." : "no common identity markers detected.";
@@ -799,6 +957,7 @@ for (const link of document.querySelectorAll('header nav a[href^="#"]')) {
     const section = byId(link.getAttribute("href").slice(1));
     if (!section) return;
     event.preventDefault();
+    if (section === byId("reading") || section === byId("methods")) showPrompt("", false);
     section.tabIndex = -1;
     section.focus({preventScroll: true});
     section.scrollIntoView();

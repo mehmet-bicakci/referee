@@ -82,7 +82,7 @@ function field(parent,title,obj,key,rows=3,placeholder="",onEdit) {
   el.value = obj[key] || "";
   if (rows) el.rows = rows;
   el.placeholder = placeholder;
-  el.oninput = () => {obj[key] = el.value; onEdit?.(); save()};
+  el.oninput = () => {const removing=!!obj[key]&&!el.value;obj[key] = el.value; onEdit?.(); save(removing)};
   fieldControls(parent,label,el,title);
   return el;
 }
@@ -95,9 +95,9 @@ function check(parent,title,obj,key,change) {
   input.onchange = () => {obj[key] = input.checked; change?.(); save()};
   return input;
 }
-function save() {
+function save(checkpoint=false) {
   byId("save").textContent = "saving…";
-  send("save",{draft,sequence:++sequence});
+  send("save",{draft,sequence:++sequence,checkpoint:checkpoint===true});
 }
 function saved(data) {
   if (data.sequence && data.sequence < sequence) return;
@@ -112,6 +112,7 @@ function openPage(tab) {
   window.scrollTo(0,0);
 }
 function start(data) {
+  reviewPlan.reset();
   context = data;
   draft = data.draft;
   moduleID="core";
@@ -145,6 +146,7 @@ function start(data) {
   draw();
 }
 function draw() {
+  reviewPlan.redraw();
   [...byId("nav").children].forEach(b=>b.setAttribute("aria-current",String(b.textContent===page)));
   main.replaceChildren();
   ({review,evidence,report,settings})[page]();
@@ -159,7 +161,7 @@ function questionsFor(m) {
 function activeDesign(m) {return m.id==="core" || draft.designs[m.id]===true}
 function changePlan(restore) {
   if (busy) return notify("finish the current request first.");
-  const current={designs:draft.designs,custom:draft.custom,notes:draft.notes,hidden:draft.hidden};
+  const current={designs:draft.designs,custom:draft.custom,notes:draft.notes,hidden:draft.hidden,cursor:draft.cursor||""};
   const next=restore ? draft.previousPlan : {designs:{},custom:{},notes:{},hidden:{}};
   if (!next) return;
   for (const target of Object.keys(audiences)) {
@@ -169,14 +171,18 @@ function changePlan(restore) {
   draft.previousPlan=current;
   for (const key of Object.keys(current)) draft[key]=next[key];
   moduleID="core";
-  save();draw();
+  reviewPlan.reset();save(true);draw();
 }
 function review() {
   const box = card();
   const head = line(box,"between");
   node(head,"h2","review plan");
   const progress = node(head,"small");
-  const options=node(box,"details");
+  reviewPlan.redraw();
+  const update=reviewPlan.controls(box,progress);
+  const expanded=reviewPlan.focused()?node(box,"details","","flow"):box;
+  if(expanded!==box)node(expanded,"summary","plan settings and study designs");
+  const options=node(expanded,"details");
   node(options,"summary","reset or recover plan");
   hint(options,"reset starts with the default questions and blank assessments. reports, evidence links and settings stay in place. the last plan can be restored. resetting again replaces that recovery copy.");
   button(options,"reset review plan",()=>{
@@ -187,18 +193,17 @@ function review() {
   if (draft.previousPlan) button(options,"swap with previous plan",()=>changePlan(true)).disabled=busy;
   const chosen = window.methods.filter(activeDesign);
   if (!chosen.some(m=>m.id===moduleID)) moduleID = "core";
-  const details = node(box,"details");
+  const details = node(expanded,"details");
   node(details,"summary",chosen.length===1 ? "choose study designs" : "change study designs");
   hint(details,"combine methods as needed. switching designs keeps your notes.");
   for (const m of window.methods.slice(1)) {
     check(details,m.label,draft.designs,m.id,()=>{
       moduleID = draft.designs[m.id] ? m.id : "core";
-      details.open=false;
-      renderQuestions();
+      reviewPlan.reset();draw();
     });
   }
-  field(box,"translation target",draft,"language",0,"English");
-  const modules = line(box,"flow");
+  if(draft.privacy!=="strict")field(expanded,"translation target",draft,"language",0,"English");
+  const modules = line(expanded,"flow");
   const body = node(main,"div");
   function renderQuestions() {
     const current = window.methods.find(design=>design.id===moduleID) || window.methods[0];
@@ -206,15 +211,14 @@ function review() {
     body.replaceChildren();
     const active = window.methods.filter(activeDesign);
     for (const m of active) {
-      button(modules,m.label,()=>{moduleID=m.id;renderQuestions()},moduleID===m.id?"primary":"");
+      button(modules,m.label,()=>{moduleID=m.id;reviewPlan.reset();draw()},moduleID===m.id?"primary":"");
     }
     const m = current;
     const all = questionsFor(m);
     const questions = all.filter(q=>!draft.hidden[m.id+"|"+q.ask]);
-    const update = ()=>progress.textContent = questions.filter(q=>draft.notes[m.id+"|"+q.ask]?.text?.trim()).length+" of "+questions.length+" answered";
     update();
-    const refs = node(body,"section");
-    node(refs,"h3","method guidance");
+    const refs = node(body,"details","","guidance");
+    node(refs,"summary","method guidance · "+m.label);
     const links = line(refs);
     for (const source of m.sources) openLink(links,source.label,source.url);
     hint(refs,"use these prompts to guide your judgment. search the selected pdf or check the evidence tab for page references.");
@@ -224,21 +228,25 @@ function review() {
       node(removed,"summary","removed questions · "+(all.length-questions.length));
       for (const q of all.filter(q=>draft.hidden[m.id+"|"+q.ask])) {
         node(removed,"p",q.ask);
-        button(removed,"restore question",()=>{delete draft.hidden[m.id+"|"+q.ask];save();renderQuestions()});
+        button(removed,"restore question",()=>{delete draft.hidden[m.id+"|"+q.ask];save();draw()});
       }
     }
     for (const q of questions) {
-      const row = node(body,"section");
       const key = m.id+"|"+q.ask;
+      if(reviewPlan.focused()&&reviewPlan.focused()!==key)continue;
+      const row = node(body,"section","","review-card");
+      node(row,"small",m.label+" · "+(questions.indexOf(q)+1)+" / "+questions.length);
       const note = draft.notes[key] || {route:"private"};
       node(row,"h3",q.ask,"note");
       if (q.where) hint(row,q.where);
       if (q.find) button(row,"find “"+q.find+"”",()=>send("find",{term:q.find}),"chip");
-      const changed = () => { draft.notes[key]=note; update() };
+      const changed = () => { draft.notes[key]=note; draft.cursor=key; update() };
+      reviewPlan.bookmarks(row,note,key,changed);
       field(row,"evidence location",note,"location",0,"page, table, supplement or registry entry",changed);
       field(row,"your assessment",note,"text",3,"what did you find? what matters, and why?",changed);
-      const route = select(line(row,"flow"),routes,note.route,"use assessment as",v=>{note.route=v;draft.notes[key]=note;save();if (note.original!==undefined) renderQuestions()});
+      const route = select(line(row,"flow"),routes,note.route,"use assessment as",v=>{note.route=v;changed();save();if (note.original!==undefined) draw()});
       route.title = "choose where this assessment belongs";
+      reviewPlan.stateControls(row,note,route,changed);
       const actions=line(row,"flow");
       for (const [mode,label] of [["translate-only","translate only"],["translate","translate and polish"]]) {
         button(actions,label,()=>ask(mode,note.text||"",key)).disabled=busy;
@@ -250,13 +258,13 @@ function review() {
         if (note.originalRoute===note.route) button(original,"restore assessment",()=>{
           if (note.originalRoute!==note.route) return notify("the audience changed. check the original privately.");
           note.text=note.original;note.operations=note.originalOperations||[];
-          delete note.original;delete note.originalOperations;delete note.originalRoute;save();renderQuestions();
+          delete note.original;delete note.originalOperations;delete note.originalRoute;save(true);draw();
         });
         else hint(original,"read only · the audience has changed.");
       }
       button(actions,"remove question",()=>{
         draft.hidden[key]=true;
-        save();renderQuestions();notify("question removed. recover it with its notes under removed questions.");
+        save();draw();notify("question removed. recover it with its notes under removed questions.");
       },"link");
     }
     const extra = node(body,"section");
@@ -268,7 +276,7 @@ function review() {
       const ask=custom.value.trim();
       if (!ask || all.some(q=>q.ask===ask)) return notify("enter a new question or restore it from removed questions.");
       (draft.custom[m.id] ||= []).push({ask});
-      save();renderQuestions();
+      if(reviewPlan.focused())reviewPlan.go(m.id+"|"+ask);else{save();draw();}
     });
   }
   renderQuestions();
@@ -319,7 +327,7 @@ function entries(target) {
     for (const q of questionsFor(design)) {
       const key=design.id+"|"+q.ask;
       const note=draft.notes[key];
-      if (!note?.text?.trim() || draft.hidden[key] || seen.has(key)) continue;
+      if (!note?.text?.trim() || note.reviewState==="na" || draft.hidden[key] || seen.has(key)) continue;
       const route=note.route;
       if (!Object.hasOwn(routes,route)) continue;
       const to=route==="editor" ? "editor" : route==="private" ? "private" : "author";
@@ -377,8 +385,7 @@ function identityWarnings(text, target) {
   const flags=patterns.filter(([,pattern])=>pattern.test(text.replace(provenance,""))).map(([label])=>label);
   const notes=Object.values(draft.notes);
   if (notes.some(n=>n.location?.trim() && text.includes(n.location.trim()))) flags.push("evidence location");
-  if (notes.some(n=>(n.route==="private" || (n.route==="editor")!==(target==="editor")) &&
-      n.text?.trim() && text.includes(n.text.trim()))) flags.push("possible private or other-audience wording");
+  if (audienceWarning(text,target)) flags.push("possible private or other-audience wording");
   if (draft.reports[target] && draft.reports[target].basedOn===undefined) flags.push("report without a verified outline");
   return flags;
 }
@@ -419,12 +426,14 @@ function report() {
   const outline = compose(), stamp=snapshot();
   const outdated = stale(item) && !!item.text;
   if (outdated) {
+    outlineChanges(head,item,entries(audience));
     node(head,"strong","notes have changed since assembly. check the report for text you moved or removed.");
     hint(head,"assemble again, or revise the report below and confirm your revision. export and ai editing are blocked while the report is outdated.");
   }
   const summary = node(head,"details");
   node(summary,"summary","review the outline");
   node(summary,"div",outline||"assign assessments to this audience in review.","result");
+  reviewPlan.reportLinks(head,entries(audience));
   const box = card("your report");
   const newReport=!item.text;
   const text = field(box,audiences[audience],item,"text",11,"write here or assemble your selected assessments",()=>{
@@ -448,7 +457,7 @@ function report() {
     item.operations=noteOperations(audience);
     item.basedOn=stamp;
     delete item.originalBasedOn;
-    save();draw();
+    save(true);draw();
   }
   button(actions,"assemble from notes",()=>{
     if(!outline) return notify("select an audience for your notes in review first.");
@@ -469,7 +478,7 @@ function report() {
   button(edit,"translate only",()=>ask("translate-only",text.value)).disabled=busy;
   button(edit,"translate and polish",()=>ask("translate",text.value)).disabled=busy;
   hint(ai,"editing sends this report after confirmation. review every suggested change against your original.");
-  if (item.original !== undefined) {
+  if (item.original !== undefined && !audienceWarning(item.original,audience)) {
     const original = node(ai,"details");
     node(original,"summary","view pre-edit report");
     node(original,"div",item.original,"result");
@@ -477,7 +486,7 @@ function report() {
     if (item.originalBasedOn===stamp && item.basedOn===stamp) {
       button(original,"restore pre-edit report",()=>{
         if (stale(item) || item.originalBasedOn!==snapshot()) return notify("the original no longer matches these notes.");
-        item.text=item.original;item.operations=item.originalOperations||operations(item);save();draw();
+        item.text=item.original;item.operations=item.originalOperations||operations(item);save(true);draw();
       });
     } else hint(original,"read only · this version may include text now assigned elsewhere.");
   }
@@ -489,7 +498,15 @@ function report() {
   check(out,"include additional disclosure",item,"append",preview);
   const result = node(out,"div","","result flow");
   const finalText = ()=>[text.value.trim(),automatic,item.append ? disclosure.value.trim() : ""].filter(Boolean).join("\n\n");
-  function preview(){result.textContent=finalText()}
+  const size=node(out,"small");
+  function preview(){
+    const value=finalText();
+    result.textContent=value;
+    const words=typeof Intl.Segmenter==="function"
+      ?[...new Intl.Segmenter(undefined,{granularity:"word"}).segment(value)].filter(part=>part.isWordLike).length
+      :value.trim().split(/\s+/).filter(Boolean).length;
+    size.textContent=words+" words · "+Array.from(value).length+" characters including disclosure";
+  }
   preview();
   text.addEventListener("input",preview);
   disclosure.addEventListener("input",preview);
@@ -593,10 +610,12 @@ function externalChanged(value) {
 function configured(label) {if (provider===label) return; provider=label;if(page==="settings")draw()}
 let requestNumber=0;
 function stillCurrent(req) {
-  if (req.session!==draft || req.provider!==provider || req.language!==draft.language || !policyReady(req.mode)) return false;
+  if (req.session!==draft || req.provider!==provider || req.language!==draft.language ||
+      req.privacy!==draft.privacy || req.source!==draft.policySource || req.checked!==draft.checked ||
+      !policyReady(req.mode))return false;
   if (req.scope==="guide") return window.methods.some(m=>m.id===req.moduleID && activeDesign(m));
   if (snapshot(req.audience)!==req.outline) return false;
-  if (req.scope==="assessment") return draft.notes[req.key]===req.item;
+  if (req.scope==="assessment") return draft.notes[req.key]===req.item && req.item.text===req.text;
   return draft.reports[req.audience]===req.item && (req.item.text||"")===req.text;
 }
 function ask(mode,text,key) {
@@ -626,7 +645,7 @@ function ask(mode,text,key) {
   if (["translate-only","translate","synthesize"].includes(mode) && !draft.language.trim()) return notify("choose a target language.");
   const payload={mode,scope,text,audience:target,language:draft.language,policy:mode,privacy:draft.privacy,provider,
     requestID:String(++requestNumber),...fields};
-  const req={...payload,session:draft,item,moduleID,outline:guide ? null : snapshot(target)};
+  const req={...payload,session:draft,item,moduleID,source:draft.policySource,checked:draft.checked,outline:guide ? null : snapshot(target)};
   function request(){
     if (busy || !stillCurrent(req)) return notify("the text, permission or provider changed. check again.");
     pending=req;
@@ -647,6 +666,9 @@ function answer(data) {
   if (data.error || !data.output?.trim() || (data.provider && data.provider!==req.provider)){
     draw();notify(data.error||"the result was empty or the provider changed.");return;
   }
+  if(!stillCurrent(req)){
+    draw();notify("the source, permissions or provider changed. the previous suggestion was discarded.");return;
+  }
   const guidance = req.scope==="guide";
   const assessment = req.scope==="assessment";
   draft.use.push(new Date().toLocaleString()+" · "+req.provider+" · "+actionsUsed[req.mode]+" · "+(guidance?req.text:req.scope+" · "+req.audience));
@@ -656,8 +678,13 @@ function answer(data) {
   node(dialog,"h2",guidance?"suggested questions":assessment?"check the proposed assessment":"check the proposed "+audiences[req.audience]);
   if(!guidance) {
     const details=node(dialog,"details");
-    node(details,"summary",assessment?"original assessment":"original report");
-    node(details,"div",req.text,"result");
+    details.open=true;
+    const source=req.mode==="synthesize"?req.assessments.map(n=>n.text).join("\n\n"):req.text;
+    node(details,"summary",assessment?"original assessment":req.mode==="synthesize"?"routed assessments":"original report");
+    node(details,"div",source,"result");
+    if(req.mode==="synthesize"&&req.text?.trim())hint(dialog,"accepting will replace your existing report. a checkpoint will be saved.");
+    node(dialog,"h3","suggested wording");
+    hint(dialog,"check qualifications, negation, quotations and numerical claims before accepting.");
   }
   let questions=[];
   if(guidance) {
@@ -679,6 +706,7 @@ function answer(data) {
       choices.push(box);
     }
   } else node(dialog,"div",data.output,"result");
+  const numbers=guidance?null:numberCheck(dialog,req,data.output);
   const actions=line(dialog,"flow");
   let closed=false;
   const close=()=>{closed=true;dialog.close();dialog.remove();draw();notify("")};
@@ -688,7 +716,7 @@ function answer(data) {
     hint(dialog,"the response format could not be imported. copy individual questions into review.");
   } else {
     const accept=button(actions,guidance?"add selected questions":"accept edited copy",()=>{
-      if (closed) return;
+      if (closed || (numbers&&!numbers.checked))return;
       if (!stillCurrent(req)) {
         hint(dialog,"the assessment, report, plan or permission changed. dismiss this suggestion and check the current text.");return;
       }
@@ -699,7 +727,7 @@ function answer(data) {
           if(!questionsFor(design).some(old=>old.ask===q.ask)) list.push({ask:q.ask,where:q.where,find:q.find});
         draft.guidance=true;
         moduleID=req.moduleID;
-        page="review";
+        reviewPlan.reset();page="review";
       } else {
         const item=req.item;
         item.original=req.text;
@@ -709,6 +737,7 @@ function answer(data) {
         item.operations=[...new Set([...used,req.mode])];
         if (assessment) {
           item.originalRoute=item.route;
+          if(reviewPlan.focused()!==req.key)reviewPlan.reset();
           page="review";moduleID=req.moduleID;
         } else {
           item.originalBasedOn=item.basedOn=req.outline;
@@ -716,8 +745,12 @@ function answer(data) {
         }
       }
       for(const report of Object.values(draft.reports)) neutralizeDisclosure(report);
-      save();close();if (!assessment) window.scrollTo(0,0);
+      save(true);close();if (!assessment) window.scrollTo(0,0);
     },"primary");
+    if(numbers){
+      accept.disabled=true;
+      numbers.onchange=()=>{accept.disabled=!numbers.checked};
+    }
     if(guidance) {
       accept.disabled=true;
       for(const box of choices) box.onchange=()=>{accept.disabled=!choices.some(item=>item.checked)};
@@ -734,9 +767,9 @@ function validateImport(next) {
   const validOps=arr=>arr===undefined || (Array.isArray(arr) && arr.every(k=>typeof k==="string" && Object.hasOwn(actionsUsed,k)));
   const validEdits=item=>record(item) && optionalText(item.text) && optionalText(item.original) &&
     validOps(item.operations) && validOps(item.originalOperations);
-  const validPlan=plan=>record(plan) && record(plan.notes) && record(plan.custom) && record(plan.designs) &&
+  const validPlan=plan=>record(plan) && optionalText(plan.cursor) && record(plan.notes) && record(plan.custom) && record(plan.designs) &&
     (plan.hidden===undefined || (record(plan.hidden) && Object.values(plan.hidden).every(v=>typeof v==="boolean"))) &&
-    Object.values(plan.notes).every(n=>validEdits(n) && Object.hasOwn(routes,n.route) && optionalText(n.location)) &&
+    Object.values(plan.notes).every(n=>validEdits(n) && Object.hasOwn(routes,n.route) && optionalText(n.location) && reviewPlan.valid(n)) &&
     Object.values(plan.custom).every(list=>Array.isArray(list) && list.every(q=>
       record(q) && typeof q.ask==="string" && optionalText(q.find) && optionalText(q.where)));
   const valid = validPlan(next) && record(next.reports) && Array.isArray(next.use) &&

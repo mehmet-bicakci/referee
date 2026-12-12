@@ -1,5 +1,6 @@
 """Portable setup and evidence checks using synthetic data only."""
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -30,6 +31,45 @@ installer = load("public_installer", SOURCE / "install_watcher.py")
 
 
 class SetupTests(unittest.TestCase):
+    def test_explicit_workbook_update_preserves_path_and_earlier_copy(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            builder.initialize(root)
+            workbook = root / "Index Tools/Source/reviewer_helper.html"
+            before = b"fictional old workbook"
+            workbook.write_bytes(before)
+            builder.ensure_helper_assets(root)
+            self.assertEqual(workbook.read_bytes(), before)
+            with self.assertRaisesRegex(ValueError, "custom"):
+                builder.update_workbook(root)
+            self.assertEqual(workbook.read_bytes(), before)
+            digest = hashlib.sha256(before).hexdigest()
+            with patch.dict(builder.WORKBOOK_RELEASES, {digest: "example"}):
+                builder.update_workbook(root)
+                builder.update_workbook(root)
+            self.assertEqual(workbook.read_bytes(), (SOURCE / workbook.name).read_bytes())
+            self.assertEqual(workbook.with_name("reviewer_helper.vexample.bak").read_bytes(), before)
+
+    def test_workbook_update_refuses_links_and_conflicting_backups(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            builder.initialize(root)
+            workbook = root / "Index Tools/Source/reviewer_helper.html"
+            before = b"fictional example"
+            workbook.write_bytes(before)
+            backup = workbook.with_name("reviewer_helper.vexample.bak")
+            backup.write_bytes(b"keep this backup")
+            with patch.dict(builder.WORKBOOK_RELEASES, {hashlib.sha256(before).hexdigest(): "example"}):
+                with self.assertRaisesRegex(ValueError, "different contents"):
+                    builder.update_workbook(root)
+                self.assertEqual(workbook.read_bytes(), before)
+                self.assertEqual(backup.read_bytes(), b"keep this backup")
+                workbook.unlink()
+                workbook.symlink_to(backup)
+                with self.assertRaisesRegex(ValueError, "local workbook"):
+                    builder.update_workbook(root)
+                self.assertEqual(backup.read_bytes(), b"keep this backup")
+
     def test_referee_brand_keeps_browser_storage_and_workbook_link(self):
         index = (SOURCE / "index.html").read_text(encoding="utf-8")
         workbook = (SOURCE / "reviewer_helper.html").read_text(encoding="utf-8")

@@ -18,7 +18,7 @@ Each Mac review starts in **strict confidential** mode, including after a draft 
 
 In Settings, record the journal instruction or policy source and date checked. Select each permitted task separately. Changing modes clears task permissions. A journal may prohibit even local processing or require an editor's approval. Leave uncertain uses off. Account setup, model downloads, external apps and operating system services have separate network behavior.
 
-Question generation sends a packaged study design label. Polishing and translation send the selected report with instructions, audience and any target language. Report text can itself contain confidential information. Never include a manuscript excerpt or identifying details in a request without specific authorization. Review the destination, exact text and instructions before sending. A provider may retain data or charge for a request. Referee stores a local assistance record. Generated disclosures describe the task and omit custom model labels. Verify the disclosure for each audience, including any tool name required by the journal. Use the editor's designated field where applicable.
+Question generation sends a packaged study design label. Polishing or translating a report sends the selected report. Translating one assessment sends that assessment, its question, evidence location and route. This can include a private note if you choose it. Drafting uses the active assessments, questions, locations and routes for one audience. Requests include task instructions and any target language. Report text can itself contain confidential information. Never include a manuscript excerpt or identifying details in a request without specific authorization. Review the destination, exact text and instructions before sending. A provider may retain data or charge for a request. Referee stores a local assistance record. Generated disclosures describe the task and omit custom model labels. Verify the disclosure for each audience, including any tool name required by the journal. Use the editor's designated field where applicable.
 
 ## Protect the review
 
@@ -32,9 +32,15 @@ Question generation sends a packaged study design label. Polishing and translati
 
 Keep a strong, unique backup passphrase separately. There is no reset. Test recovery using a fictional record first. If Keychain access fails, preserve the original archive. Restore the Keychain or import the portable backup into a clean copy of the same assignment with the same review key. Do not replace an inaccessible encrypted draft.
 
+## Review marks and bookmarks
+
+Progress and flags stay in drafts and backups. On Mac, page bookmarks retain a filename, a physical page number and a SHA-256 digest of the PDF. These details may identify a manuscript. The bookmark holds no PDF text or file path. Referee looks only at linked documents when reopening a bookmark. It excludes bookmark metadata from AI requests and exported reports. Anything you type into an evidence location or assessment can still be included.
+
+Before a confirmed import, plan reset or report replacement, Referee requests a Mac draft checkpoint. The eight-version limit still applies. Keep separate recovery backups. A browser workbook upgrade backs up the HTML file only. It does not back up browser storage.
+
 ## Before sending a report
 
-1. Confirm the audience. Review the full final text after every assembly, restore, AI edit or routing change. Search for signatures, institutional details, user names, self-citations, identifying evidence locations and confidential editor comments. Automated checks can miss clues in any language.
+1. Confirm the audience. Review the full final text after every assembly, restore, AI edit or routing change. Search for signatures, institutional details, user names, self-citations, identifying evidence locations and confidential editor comments. On Mac, the warning also checks for copied wording from the previous plan and the opposite report. Automated checks can miss clues, short fragments and paraphrases in any language.
 2. Prefer neutral filenames. Inspect document properties and tracked changes after editing in Word. Disable browser print headers and footers and inspect the saved PDF. The native exporter may include software names and timestamps.
 3. Paste only into the intended field. The Mac report copy action requests a local-only clipboard and clears it after one minute if unchanged and the app stays open. Other copy actions, clipboard managers and browser sync can retain content.
 4. Treat links, registrations and shared files as potentially identifying. A unique URL, access time, network address, cookies or signed-in account may identify you to the authors. Ask the editor for an anonymous copy where appropriate.

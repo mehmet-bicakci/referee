@@ -32,7 +32,7 @@ static NSDictionary *savedAssessment(NSDictionary *draft, NSDictionary *item, NS
     if (![design isEqual:@"core"] && (![designs isKindOfClass:NSDictionary.class] || ![@YES isEqual:designs[design]])) return nil;
     if (hidden && (![hidden isKindOfClass:NSDictionary.class] || [@YES isEqual:hidden[key]])) return nil;
     NSDictionary *note = draft[@"notes"][key];
-    if (![note isKindOfClass:NSDictionary.class]) return nil;
+    if (![note isKindOfClass:NSDictionary.class] || [note[@"reviewState"] isEqual:@"na"]) return nil;
     NSString *text = string(note[@"text"]), *location = string(note[@"location"]), *route = string(note[@"route"]);
     if (!question.length || ![question isEqual:item[@"question"]] || ![location isEqual:item[@"location"]] ||
         ![text isEqual:item[@"text"]] || ![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length ||
@@ -173,6 +173,7 @@ static NSString *resource(NSString *name, NSString *extension) {
     [split setPosition:floor(frame.size.width*0.48) ofDividerAtIndex:0];
     NSString *html = resource(@"workspace",@"html");
     html = [html stringByReplacingOccurrencesOfString:@"/*methods*/" withString:resource(@"methods",@"js")];
+    html = [html stringByReplacingOccurrencesOfString:@"/*review-plan*/" withString:resource(@"review-plan",@"js")];
     html = [html stringByReplacingOccurrencesOfString:@"/*workspace*/" withString:resource(@"workspace",@"js")];
     [_web loadHTMLString:html baseURL:nil];
     return self;
@@ -307,6 +308,7 @@ static NSString *resource(NSString *name, NSString *extension) {
     if (!next || self.unsaved || ![self confirm:@"restore this draft?" detail:@"this replaces your current workspace notes and reports. save an independent backup first." action:@"restore"]) return;
     self.reader.externalAllowed = NO;
     [self.reader restorePaths:next[@"attachments"] ?: @[]];
+    [self.store checkpointBeforeNextSave];
     if ([self persist:next sequence:@0]) {
         self.ready = NO;
         [self start];
@@ -359,7 +361,18 @@ static NSString *resource(NSString *name, NSString *extension) {
     NSDictionary *data = message.body;
     NSString *type = data[@"type"];
     if ([type isEqual:@"ready"]) [self start];
-    else if ([type isEqual:@"save"]) [self persist:data[@"draft"] sequence:data[@"sequence"]];
+    else if ([type isEqual:@"save"]) {
+        if ([@YES isEqual:data[@"checkpoint"]]) [self.store checkpointBeforeNextSave];
+        [self persist:data[@"draft"] sequence:data[@"sequence"]];
+    } else if ([type isEqual:@"bookmark"]) {
+        NSDictionary *mark = [self.reader currentBookmark];
+        [self call:@"bookmarkResult" value:@{@"id":string(data[@"id"]),@"mark":mark ?: NSNull.null}];
+    } else if ([type isEqual:@"open-bookmark"]) {
+        __weak ReviewWorkspace *weak = self;
+        [self.reader openBookmark:data[@"mark"] completion:^(NSString *message){
+            [weak call:@"notify" value:message];
+        }];
+    }
     else if ([type isEqual:@"find"]) [self.reader findTerm:string(data[@"term"])];
     else if ([type isEqual:@"page"]) [self.reader showPage:[data[@"number"] unsignedIntegerValue]];
     else if ([type isEqual:@"external"]) {
@@ -391,7 +404,8 @@ static NSString *resource(NSString *name, NSString *extension) {
         }];
     } else if ([type isEqual:@"request"]) {
         NSString *requestID = string(data[@"requestID"]);
-        NSDictionary *payload = self.unsaved ? nil : authorizedAssistance(self.draft,data);
+        NSDictionary *payload = (self.unsaved || ![self.assistant.providerLabel isEqual:data[@"provider"]]) ?
+            nil : authorizedAssistance(self.draft,data);
         if (!payload || !requestID.length) {
             [self call:@"answer" value:@{@"requestID":requestID,@"error":@"check the saved assessment, audience and journal permissions before requesting assistance."}];
             return;

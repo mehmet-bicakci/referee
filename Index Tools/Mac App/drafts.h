@@ -5,6 +5,10 @@
 // A successful first load atomically encrypts a validated legacy draft and its history.
 // Load once before editing. A new review returns an empty dictionary.
 - (NSDictionary *)loadDraft:(NSError **)error;
+// Call after confirming a replacement. Preserve the previous saved draft in the
+// same encrypted commit, even if the automatic checkpoint interval has not elapsed.
+// A failed write keeps the request armed for retry. An unchanged save consumes it.
+- (void)checkpointBeforeNextSave;
 - (BOOL)saveDraft:(NSDictionary *)draft error:(NSError **)error;
 - (NSArray *)history;
 // Reading a version never replaces the current draft. Save explicitly to restore.

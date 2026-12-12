@@ -37,6 +37,11 @@ class MacInstall(unittest.TestCase):
             expected = (workflow.read_bytes(), workbook.read_bytes())
             subprocess.run(build, check=True)
             info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            self.assertEqual(info["CFBundleShortVersionString"], "1.2")
+            self.assertEqual(info["CFBundleVersion"], "3")
+            assets = app / "Contents/Resources"
+            for name in ("methods.js", "workspace.js", "review-plan.js", "workspace.html"):
+                self.assertEqual((assets / name).read_bytes(), (TOOLS / "Mac App" / name).read_bytes())
             self.assertEqual(info["CFBundleDisplayName"], "referee")
             self.assertEqual(info["CFBundleName"], "referee")
             self.assertEqual(info["CFBundleIdentifier"], "local.peer-review-index.app")

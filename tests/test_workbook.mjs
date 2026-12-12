@@ -19,7 +19,8 @@ class Node {
     checked = false;
     textContent = '';
     dataset = {};
-    focus() {}
+    focus() { this.focused = true; }
+    scrollIntoView() { this.scrolled = true; }
     setAttribute(name, value) { this[name] = value; }
     dispatchEvent(event) { this.listeners[event.type]?.(event); }
     insertBefore(item) { this.append(item); }
@@ -94,6 +95,7 @@ function workbook(initial = null, settings = {}) {
     });
     vm.runInContext(script, context);
     return {
+        field: name => fields.get(name),
         tools: name => fields.get(name).parentElement.parentElement.children[1].children, controls: byId, clipboard, printed, downloads,
         notifyStorage(name = key) { windowEvents.listeners.storage({ key: name, storageArea: browserStorage }); },
         selectAudience(audience) {
@@ -460,3 +462,116 @@ for (const settings of [{writeBlocked:true}, {confirm:()=>false}]) {
     assert.equal(blocked.contents(), priorPlan);
 }
 console.log('field cleanup, visibility, observations, author assembly and reversible plan reset passed');
+
+function choose(control, value) {
+    control.value = value;
+    control.listeners.change();
+}
+const focusBook = workbook();
+const mark = (book, name, status) => choose(book.tools(name)[3], status);
+const jump = focusBook.controls('prompt-jump');
+assert.equal(focusBook.controls('prompt-meter').value, 0);
+focusBook.controls('prompt-open').click();
+assert.equal(jump.value, 'question');
+assert.equal(focusBook.field('question').focused, true);
+assert.equal(focusBook.field('design').parentElement.parentElement.hidden, true);
+assert.equal(focusBook.controls('methods').hidden, true);
+assert.equal(focusBook.stored(), undefined); // Changing the view alone never writes a draft.
+focusBook.set('question', 'A fictional private sample description.');
+mark(focusBook, 'design', 'clear');
+mark(focusBook, 'strengths', 'flag');
+mark(focusBook, 'uncertainties', 'na');
+assert.equal(focusBook.controls('prompt-count').textContent, '3 of 6 reviewed · 1 flagged');
+focusBook.controls('prompt-open').click();
+assert.equal(jump.value, 'methods');
+assert.equal(focusBook.controls('methods').hidden, false);
+focusBook.controls('prompt-flag').click();
+assert.equal(jump.value, 'strengths');
+focusBook.set('strengths', 'Check this finding against the diagram.');
+assert.equal(focusBook.tools('strengths')[3].value, 'flag');
+let prevented = false;
+const keyEvent = {altKey:true, shiftKey:true, key:'ArrowRight', preventDefault() { prevented = true; }};
+focusBook.controls('reading').listeners.keydown({...keyEvent, isComposing:true});
+focusBook.controls('reading').listeners.keydown({...keyEvent, target:focusBook.field('strengths')});
+assert.equal(prevented, false);
+assert.equal(jump.value, 'strengths');
+focusBook.controls('reading').listeners.keydown(keyEvent);
+assert.ok(prevented);
+assert.equal(jump.value, 'uncertainties');
+focusBook.set('uncertainties', 'Follow up with a specific example.');
+assert.equal(focusBook.tools('uncertainties')[3].value, '');
+focusBook.controls('prompt-previous').click();
+focusBook.tools('strengths')[0].click();
+focusBook.controls('prompt-next').click();
+choose(jump, '');
+assert.equal(focusBook.controls('reading').hidden, false);
+assert.equal(focusBook.controls('methods').hidden, false);
+assert.equal(focusBook.field('design').parentElement.parentElement.hidden, false);
+focusBook.tools('strengths')[1].click();
+assert.equal(focusBook.visible('strengths'), 'Check this finding against the diagram.');
+assert.equal(focusBook.tools('strengths')[3].value, 'flag');
+const savedMarks = workbook(focusBook.stored());
+savedMarks.controls('prompt-resume').click();
+assert.equal(savedMarks.controls('prompt-jump').value, 'strengths');
+assert.equal(savedMarks.tools('design')[3].value, 'clear');
+savedMarks.set('methods', 'Review the model.');
+mark(savedMarks, 'ethics', 'na');
+assert.equal(savedMarks.controls('prompt-open').disabled, true);
+assert.equal(savedMarks.controls('prompt-flag').disabled, false);
+mark(savedMarks, 'strengths', '');
+assert.equal(savedMarks.controls('prompt-meter').value, 6);
+assert.equal(savedMarks.controls('prompt-flag').disabled, true);
+console.log('focused prompts preserve shared notes, keyboard navigation, undo and private progress');
+
+const tracker = workbook();
+mark(tracker, 'question', 'na');
+tracker.controls('reset-plan').click();
+assert.equal(tracker.controls('prompt-meter').value, 0);
+assert.equal(JSON.parse(tracker.stored()).previous_plan.review_marks.question, 'na');
+tracker.controls('restore-plan').click();
+assert.equal(tracker.tools('question')[3].value, 'na');
+tracker.set('report', 'Author-facing feedback on the research question.');
+tracker.set('editor_note', 'Editor-only feedback on the research question.');
+tracker.set('ethics', 'A private fictional note on study consent.');
+mark(tracker, 'ethics', 'flag');
+tracker.controls('reset-plan').click();
+enter(tracker, password, password);
+await tracker.controls('export-encrypted').click();
+const restoredTracker = workbook();
+enter(restoredTracker);
+const [trackerFile, trackerBlob] = tracker.downloads[0];
+await restoredTracker.import(trackerBlob, trackerFile);
+restoredTracker.controls('restore-plan').click();
+assert.equal(restoredTracker.tools('ethics')[3].value, 'flag');
+assert.equal(restoredTracker.visible('ethics'), 'A private fictional note on study consent.');
+restoredTracker.controls('prompt-resume').click();
+assert.equal(restoredTracker.controls('prompt-jump').value, 'ethics');
+for (const audience of ['authors', 'editor']) {
+    restoredTracker.selectAudience(audience);
+    await restoredTracker.controls('copy-submission').click();
+    assert.doesNotMatch(restoredTracker.clipboard.at(-1), /private fictional note|flagged|not applicable|review_marks/);
+    assert.doesNotMatch(restoredTracker.clipboard.at(-1), audience === 'authors' ? /Editor-only/ : /Author-facing/);
+}
+restoredTracker.controls('reset-plan').click();
+restoredTracker.selectAudience('authors');
+restoredTracker.set('report', 'Copied A PRIVATE fictional note on study consent.');
+assert.match(restoredTracker.controls('blind-findings').textContent, /possible private/);
+assert.doesNotMatch(restoredTracker.controls('blind-findings').textContent, /study consent/);
+console.log('private marks survive plan swaps and encrypted backups while report audiences remain separate');
+
+const guardedMarks = workbook();
+guardedMarks.set('report', 'Keep the earlier draft');
+const priorMarks = guardedMarks.stored();
+for (const bad of [{last_prompt:'report'}, {review_marks:[]}, {review_marks:{question:true}},
+    {review_marks:{ethics:'unknown'}}, {review_marks:{editor_note:'flag'}},
+    {previous_plan:{fields:{}, observations:[], review_marks:{design:'__proto__'}}}]) {
+    await guardedMarks.import(JSON.stringify({...base, ...bad}));
+    assert.match(guardedMarks.status(), /import rejected/);
+    assert.equal(guardedMarks.stored(), priorMarks);
+}
+guardedMarks.controls('session-only').checked = true;
+guardedMarks.controls('session-only').listeners.change();
+mark(guardedMarks, 'design', 'clear');
+assert.equal(guardedMarks.stored(), priorMarks);
+assert.equal(JSON.parse(guardedMarks.contents()).review_marks.design, 'clear');
+console.log('invalid progress metadata fails closed and private review marks respect session-only mode');

@@ -139,7 +139,7 @@ static BOOL validEntry(NSDictionary *entry) {
     NSDictionary *_current;
     NSArray *_versions;
     NSDate *_checkpoint;
-    BOOL _restoring;
+    BOOL _checkpointRequested;
 }
 
 - (instancetype)initWithRoot:(NSURL *)root key:(NSString *)key {
@@ -194,7 +194,7 @@ static BOOL validEntry(NSDictionary *entry) {
         _versions = nil;
         _keys = nil;
         _checkpoint = nil;
-        _restoring = NO;
+        _checkpointRequested = NO;
         BOOL loaded = [self withLockedFile:^BOOL(int directory, NSData *bytes, NSError **error) {
             NSDictionary *document = bytes ? [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil] : nil;
             BOOL sealed = [document isKindOfClass:NSDictionary.class] && [@2 isEqual:document[@"format"]];
@@ -249,6 +249,12 @@ static BOOL commit(int directory, NSString *filename, NSData *data, NSError **er
     return failure(error, @"could not save the draft. check available space and file access.");
 }
 
+- (void)checkpointBeforeNextSave {
+    @synchronized (self) {
+        _checkpointRequested = YES;
+    }
+}
+
 - (BOOL)saveDraft:(NSDictionary *)draft error:(NSError **)error {
     @synchronized (self) {
         if (!_versions) return failure(error, @"load the review before saving.");
@@ -257,10 +263,13 @@ static BOOL commit(int directory, NSString *filename, NSData *data, NSError **er
         return [self withLockedFile:^BOOL(int directory, NSData *bytes, NSError **error) {
             if (bytes != self->_loadedBytes && ![bytes isEqualToData:self->_loadedBytes])
                 return failure(error, @"another window changed this draft. keep your edits and reopen before saving.");
-            if ([draft isEqual:self->_current[@"draft"]]) return YES;
+            if ([draft isEqual:self->_current[@"draft"]]) {
+                self->_checkpointRequested = NO;
+                return YES;
+            }
             NSDate *now = NSDate.date;
             NSMutableArray *versions = [self->_versions mutableCopy];
-            BOOL checkpoint = self->_current && (self->_restoring || !self->_checkpoint ||
+            BOOL checkpoint = self->_current && (self->_checkpointRequested || !self->_checkpoint ||
                 [now timeIntervalSinceDate:self->_checkpoint] >= checkpointInterval);
             if (checkpoint) {
                 [versions insertObject:self->_current atIndex:0];
@@ -284,7 +293,7 @@ static BOOL commit(int directory, NSString *filename, NSData *data, NSError **er
             self->_current = [NSJSONSerialization JSONObjectWithData:encoded options:0 error:nil][@"current"];
             self->_versions = versions;
             if (checkpoint) self->_checkpoint = now;
-            self->_restoring = NO;
+            self->_checkpointRequested = NO;
             return YES;
         } error:error];
     }
@@ -301,10 +310,7 @@ static BOOL commit(int directory, NSString *filename, NSData *data, NSError **er
 - (NSDictionary *)version:(NSString *)identifier {
     @synchronized (self) {
         for (NSDictionary *entry in _versions) {
-            if ([entry[@"id"] isEqual:identifier]) {
-                _restoring = YES;
-                return entry[@"draft"];
-            }
+            if ([entry[@"id"] isEqual:identifier]) return entry[@"draft"];
         }
         return nil;
     }

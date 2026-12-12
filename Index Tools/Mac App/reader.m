@@ -1,12 +1,75 @@
 #import "reader.h"
 #import <PDFKit/PDFKit.h>
 #import <Quartz/Quartz.h>
+#import <CommonCrypto/CommonDigest.h>
+#import <errno.h>
+#import <fcntl.h>
+#import <sys/mount.h>
+#import <sys/stat.h>
+#import <unistd.h>
+
+// Read one bounded, local snapshot. Hash and display those same bytes, even
+// if another PDF replaces this path while the reviewer is reading.
+static NSData *bookmarkSnapshot(NSString *path, NSString *archivePrefix) {
+    if (![path.pathExtension.lowercaseString isEqual:@"pdf"]) return nil;
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return nil;
+    @try {
+        struct stat info;
+        struct statfs volume;
+        if (fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_size < 1 || info.st_size > 128*1024*1024 ||
+            fstatfs(fd, &volume) || !(volume.f_flags & MNT_LOCAL)) return nil;
+        if (archivePrefix) {
+            char resolved[PATH_MAX];
+            if (fcntl(fd, F_GETPATH, resolved) < 0 ||
+                ![[NSString stringWithUTF8String:resolved].stringByResolvingSymlinksInPath hasPrefix:archivePrefix]) return nil;
+        }
+        NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+        NSUInteger offset = 0;
+        while (offset < data.length) {
+            ssize_t n = read(fd, (uint8_t *)data.mutableBytes + offset, data.length - offset);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) return nil;
+            offset += (NSUInteger)n;
+        }
+        struct stat after;
+        if (fstat(fd, &after) || after.st_size != info.st_size ||
+            info.st_mtimespec.tv_sec != after.st_mtimespec.tv_sec ||
+            info.st_mtimespec.tv_nsec != after.st_mtimespec.tv_nsec) return nil;
+        return data;
+    } @finally {
+        close(fd);
+    }
+}
+
+static NSString *bookmarkDigest(NSData *data) {
+    unsigned char hash[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, hash);
+    NSMutableString *result = [NSMutableString stringWithCapacity:64];
+    for (NSUInteger i = 0; i < sizeof(hash); i++) [result appendFormat:@"%02x", hash[i]];
+    return result;
+}
+
+static BOOL validBookmark(NSDictionary *item) {
+    if (![item isKindOfClass:NSDictionary.class] || item.count != 3) return NO;
+    NSNumber *page = item[@"page"];
+    NSString *label = item[@"label"], *hash = item[@"sha256"];
+    return [page isKindOfClass:NSNumber.class] && CFGetTypeID((__bridge CFTypeRef)page) != CFBooleanGetTypeID() &&
+        page.integerValue >= 1 && page.integerValue <= 1000000 && page.doubleValue == page.integerValue &&
+        [label isKindOfClass:NSString.class] && label.length && label.length <= 255 && ![label containsString:@"/"] &&
+        [label rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound &&
+        [hash isKindOfClass:NSString.class] && hash.length == 64 &&
+        [hash rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"].invertedSet].location == NSNotFound;
+}
 
 @interface ReviewReader () <PDFDocumentDelegate, PDFViewDelegate>
 @property NSMutableOrderedSet<NSString *> *files;
 @property NSUInteger indexedCount;
 @property NSMutableDictionary<NSString *, NSNumber *> *pages;
 @property NSString *selectedPath;
+@property NSString *archivePrefix, *displayedHash;
+@property dispatch_queue_t bookmarkQueue;
+@property (atomic) NSUInteger bookmarkRequest;
 @property NSPopUpButton *picker;
 @property NSButton *unlinkButton, *revealButton, *previousPageButton, *nextPageButton;
 @property NSButton *previousHitButton, *nextHitButton;
@@ -31,6 +94,8 @@
     _pages = [NSMutableDictionary dictionary];
     _matches = [NSMutableArray array];
     NSString *base = root.path.stringByResolvingSymlinksInPath;
+    _archivePrefix = [base stringByAppendingString:@"/"];
+    _bookmarkQueue = dispatch_queue_create("referee.pdf.bookmarks", DISPATCH_QUEUE_SERIAL);
     for (NSDictionary *source in sources) {
         if (![source isKindOfClass:NSDictionary.class]) continue;
         NSString *relative = source[@"path"];
@@ -222,6 +287,12 @@
 }
 
 - (void)loadSelection {
+    [self loadSelectionWithVerifiedPDF:nil bookmark:nil];
+}
+
+- (void)loadSelectionWithVerifiedPDF:(PDFDocument *)verified bookmark:(NSDictionary *)bookmark {
+    self.bookmarkRequest++;
+    self.displayedHash = nil;
     PDFDocument *old = self.pdf.document;
     if (old && self.pdf.currentPage) self.pages[self.selectedPath] = @([old indexForPage:self.pdf.currentPage]);
     old.delegate = nil;
@@ -244,6 +315,11 @@
         return;
     }
     NSURL *url = [NSURL fileURLWithPath:self.selectedPath];
+    BOOL indexed = self.picker.indexOfSelectedItem < (NSInteger)self.indexedCount;
+    if (indexed && ![self.selectedPath.stringByResolvingSymlinksInPath hasPrefix:self.archivePrefix]) {
+        self.message.stringValue = @"source moved outside the archive. link the file explicitly to open it.";
+        return;
+    }
     NSNumber *regular = nil;
     if (![url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] || !regular.boolValue ||
         ![NSFileManager.defaultManager isReadableFileAtPath:self.selectedPath]) {
@@ -265,7 +341,9 @@
         self.preview.previewItem = url;
         return;
     }
-    PDFDocument *document = [[PDFDocument alloc] initWithURL:url];
+    NSData *snapshot = verified ? nil : bookmarkSnapshot(self.selectedPath, indexed ? self.archivePrefix : nil);
+    PDFDocument *document = verified ?: (snapshot ? [[PDFDocument alloc] initWithData:snapshot] :
+                                                    [[PDFDocument alloc] initWithURL:url]);
     if (document.isLocked || !document.pageCount) {
         self.message.stringValue = document.isLocked ? @"this pdf is locked. link an unlocked local copy to read it." :
             @"this pdf could not be read. check the file in finder.";
@@ -273,16 +351,83 @@
     }
     self.message.hidden = YES;
     self.pdf.hidden = self.navigation.hidden = self.searchBar.hidden = NO;
+    self.displayedHash = verified ? bookmark[@"sha256"] : (snapshot ? bookmarkDigest(snapshot) : nil);
     self.pdf.document = document;
     self.pdf.autoScales = YES;
     document.delegate = self;
-    NSUInteger page = [self.pages[self.selectedPath] unsignedIntegerValue];
+    NSUInteger page = verified ? [bookmark[@"page"] unsignedIntegerValue] - 1 :
+        [self.pages[self.selectedPath] unsignedIntegerValue];
+    if (verified) self.search.stringValue = @"";
     if (page && page < document.pageCount) [self.pdf goToPage:[document pageAtIndex:page]];
     [self pageChanged:nil];
     [self findTerm:self.search.stringValue];
 }
 
+- (NSDictionary *)currentBookmark {
+    PDFDocument *document = self.pdf.document;
+    if (!document || !self.pdf.currentPage || !self.displayedHash || !self.selectedPath.length) return nil;
+    NSUInteger index = [document indexForPage:self.pdf.currentPage];
+    if (index >= document.pageCount) return nil;
+    NSDictionary *item = @{@"sha256":self.displayedHash, @"page":@(index + 1), @"label":self.selectedPath.lastPathComponent};
+    return validBookmark(item) ? item : nil;
+}
+
+- (void)openBookmark:(NSDictionary *)bookmark completion:(void (^)(NSString *message))completion {
+    NSUInteger request = ++self.bookmarkRequest;
+    if (!validBookmark(bookmark)) {
+        completion(@"invalid page bookmark. select the source again.");
+        return;
+    }
+    // Never use a saved label as a path. Only look in files already linked
+    // to this review. A renamed file can match, a different edition cannot.
+    NSArray<NSString *> *paths = [NSArray arrayWithArray:self.files.array];
+    bookmark = [bookmark copy];
+    NSUInteger indexed = self.indexedCount;
+    NSString *prefix = self.archivePrefix;
+    __weak ReviewReader *weak = self;
+    dispatch_async(self.bookmarkQueue, ^{
+        NSData *match = nil;
+        NSUInteger index = 0;
+        for (; index < paths.count; index++) {
+            @autoreleasepool {
+                if (weak.bookmarkRequest != request) break;
+                NSData *data = bookmarkSnapshot(paths[index], index < indexed ? prefix : nil);
+                if (data && [bookmarkDigest(data) isEqual:bookmark[@"sha256"]]) {
+                    match = data;
+                    break;
+                }
+            }
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ReviewReader *reader = weak;
+            if (!reader || reader.bookmarkRequest != request || ![reader.files.array isEqual:paths]) {
+                completion(@"the reader changed. select the bookmark again.");
+                return;
+            }
+            if (!match) {
+                completion(@"the exact pdf version is unavailable. link the original with the paperclip and try again.");
+                return;
+            }
+            PDFDocument *document = [[PDFDocument alloc] initWithData:match];
+            NSUInteger page = [bookmark[@"page"] unsignedIntegerValue];
+            if (document.isLocked || page > document.pageCount || ![document pageAtIndex:page - 1]) {
+                completion(@"this page is unavailable in the matched pdf.");
+                return;
+            }
+            [reader.picker selectItemAtIndex:index];
+            [reader loadSelectionWithVerifiedPDF:document bookmark:bookmark];
+            if (reader.onDocument) reader.onDocument();
+            if (reader.pdf.document != document) {
+                completion(@"the pdf is no longer available.");
+                return;
+            }
+            completion([NSString stringWithFormat:@"opened bookmarked page %lu.", (unsigned long)page]);
+        });
+    });
+}
+
 - (void)pageChanged:(NSNotification *)note {
+    if (note) self.bookmarkRequest++;
     if (!self.pdf.document) return;
     self.previousPageButton.enabled = self.pdf.canGoToPreviousPage;
     self.nextPageButton.enabled = self.pdf.canGoToNextPage;
@@ -292,6 +437,7 @@
 }
 
 - (void)movePage:(NSButton *)sender {
+    self.bookmarkRequest++;
     if (sender == self.nextPageButton) [self.pdf goToNextPage:sender];
     else [self.pdf goToPreviousPage:sender];
 }
@@ -301,6 +447,7 @@
 }
 
 - (void)showPage:(NSUInteger)number {
+    self.bookmarkRequest++;
     if (number > 0 && number <= self.pdf.document.pageCount) {
         [self.pdf goToPage:[self.pdf.document pageAtIndex:number - 1]];
     } else NSBeep();
@@ -327,6 +474,7 @@
 }
 
 - (void)findTerm:(NSString *)term {
+    self.bookmarkRequest++;
     if (![term isKindOfClass:NSString.class]) return;
     term = [term stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     self.search.stringValue = term;
