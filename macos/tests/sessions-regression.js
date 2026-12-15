@@ -1,0 +1,98 @@
+(()=>{
+  let count=0;
+  try {
+    const assert=(test,why)=>{if(!test)throw Error(why);count++};
+    const copy=d=>JSON.parse(JSON.stringify(d));
+    const get=(name,root=document)=>[...root.querySelectorAll("button")].find(b=>b.textContent===name);
+    const click=(name,root)=>{const b=get(name,root);assert(b&&!b.disabled,"missing or disabled "+name);b.click()};
+    const input=(el,val)=>{el.value=val;el.dispatchEvent(new Event("input",{bubbles:true}))};
+    const change=(el,val)=>{el.value=val;el.dispatchEvent(new Event("change",{bubbles:true}))};
+    const boot=d=>start({title:"synthetic longitudinal study",meta:"synthetic",draft:d,history:[],provider:"off"});
+    const validate=d=>{const before=events.length;validateImport(d);return events.length>before&&events.at(-1).type==="validated"};
+    boot({});
+    const [key,second,third]=guidedQuestions().map(q=>q.key);
+    const row=()=>questionRows.get(key);
+    const use=(v)=>change(row().querySelector('[aria-label="use assessment as"]'),v);
+    const status=(v)=>change(row().querySelector('[aria-label="review status"]'),v);
+    click("focus on one question");assert(questionRows.size===1&&row(),"one question");
+    input(row().querySelector("textarea"),"A fictional assessment of allocation.");use("major");
+    click("next");assert(questionRows.size===1&&questionRows.has(second),"next in focus");
+    click("previous");assert(row().querySelector("textarea").value.includes("allocation"),"same note");
+    status("na");assert(draft.notes[key].route==="major"&&draft.notes[key].status!=="na","no silent removal");
+    status("follow");assert(!Sessions.done(draft.notes[key]),"follow up outstanding");
+    status("clear");assert(Sessions.done(draft.notes[key]),"no concern complete");
+    use("private");status("na");assert(!entries("author").length&&row().querySelector('[aria-label="use assessment as"]').disabled,"not applicable excluded");
+    status("normal");use("major");
+    const pin={sha256:"a".repeat(64),page:2,label:"fictional.pdf"};
+    const cap=(x)=>({kind:"area",pin,rects:[[x,.31,.2,.05]]});
+    receiveCapture({...cap(.1),text:"not permitted"});assert(!draft.clips,"no selected text persisted");
+    receiveCapture(cap(.95));assert(!draft.clips,"off page geometry");
+    for(const x of [.1,.5]){
+      receiveCapture(cap(x));
+      assert(document.querySelector("dialog[open]"),"private observation");
+      input(document.querySelector("dialog textarea"),"confidential figure assessment "+x);
+      click("done",document.querySelector("dialog"));
+    }
+    const note=draft.notes[key];
+    assert(draft.clips.length===2&&note.clipIDs.length===2&&sourcePins(note).length===1,"two areas on one page");
+    assert(note.text==="A fictional assessment of allocation."&&note.route==="major","assessment unchanged");
+    assert(!JSON.stringify(entries("author")).includes("confidential"),"no private observations in assembly");
+    assert(audienceOverlap("confidential figure assessment 0.1","author"),"private observation overlap");
+    note.evidenceChecked=evidenceCheckKey(note);assert(evidenceWasChecked(note),"verified");
+    click("reading");assert(document.querySelectorAll(".clip").length===2,"saved cards");
+    assert(!byId("notice").textContent.includes("error"),"reading page renders");
+    const search=main.querySelector('input[type="search"]');
+    input(search,"0.1");assert(document.querySelectorAll(".clip").length===1,"find one");input(search,"");
+    const areas=[...document.querySelectorAll(".clip .page-link")];
+    areas[0].click();assert(events.at(-1).capture.rects[0][0]===.5,"open second");
+    areas[1].click();assert(events.at(-1).capture.rects[0][0]===.1,"open first");
+    click("save my place");
+    capturedPagePin({request:events.at(-1).request,pin});
+    assert(draft.readingPlace.page===2,"bookmark");
+    const old=copy(draft);
+    old.appearance={resume:true,roomy:true,size:"large",theme:"sepia"};
+    assert(validate(old),"accept saved geometry and settings");
+    boot(copy(old));
+    assert(events.slice(-2).some(e=>e.type==="open-pin"&&e.pin.page===2),"resume exact file");
+    assert(document.documentElement.dataset.theme==="sepia"&&Sessions.focused()===key,"resume question");
+    assert(evidenceWasChecked(draft.notes[key]),"proof survives reopening");
+    click("detach",row());assert(!evidenceWasChecked(draft.notes[key]),"changed proof");
+    const wrong=copy(old);wrong.clips[0].capture.rects[0]=[0,0,false,.2];assert(!validate(wrong),"invalid region");
+    const bad=copy(old);bad.clips[1].id=bad.clips[0].id;assert(!validate(bad),"duplicate capture id");
+    assert(!validate({...old,clips:[]}),"orphaned selection rejected");
+    assert(!validate({...old,previousPlan:{...copy(old),notes:{bad:null}}}),"malformed previous plan");
+    assert(!validate({...old,appearance:{resume:"yes"}}),"invalid preference");
+    const incoming={text:"The updated fictional evidence is in table two.",route:"editor",location:"table 2"};
+    const conflict={...copy(old),guidedAnswers:{[key]:incoming}};
+    boot(copy(conflict));assert(Sessions.pending(),"legacy answer detected");
+    showApproval("guided");assert(!document.querySelector("dialog[open]")&&!draft.reports.author.text,"no silent adoption");
+    click("report");click("assemble from notes");assert(!draft.reports.author.text,"assembly blocked");
+    click("combine privately");assert(draft.notes[key].text.includes("allocation")&&draft.notes[key].text.includes("updated fictional"),"both versions");
+    assert(!entries("author").length&&!entries("editor").length,"no audience guessed");
+    boot(copy(conflict));click("use interview privately");
+    assert(draft.notes[key].route==="private"&&draft.notes[key].text===incoming.text,"replace privately");
+    assert(!Sessions.pending()&&events.at(-1).checkpoint===true,"checkpoint");
+    use("major");
+    showApproval("guided");
+    const agree=document.querySelector("dialog input[type=checkbox]");agree.click();click("use reviewed drafts");
+    boot(copy(draft));
+    assert(draft.reports.author.text.includes("updated fictional")&&!draft.reports.author.text.includes("assessment of allocation"),"approved answer after restart");
+    assert(!Object.keys(draft.guidedAnswers).length,"no competing answer");
+    boot(copy(conflict));click("keep assessment");assert(draft.notes[key].text.includes("allocation"),"keep existing");
+    draft.notes[second]={route:"editor",text:"A confidential note in an older plan."};
+    changePlan(false);assert(audienceOverlap("A confidential note in an older plan.","author"),"private history guarded");
+    assert(!Object.keys(draft.notes).length,"new plan unlinked");
+    changePlan(true);assert(draft.notes[key].clipIDs.length===2,"restore previous links");
+    openPage("reading");click("remove selection");click("confirm removal");
+    assert(draft.notes[key].clipIDs.length===1&&validate(copy(draft)),"remove cleanly");
+    const flags=wordingCues("This may not explain the estimate.","This explains the estimate.");
+    assert(flags.length===2&&flags.some(v=>v.includes("negation")),"qualifier and negation");
+    assert(wordingCues("Keine Kausalität","Nedensel bir sonuç olabilir.").length>=2,"multilingual reminders");
+    for(const tab of tabs){
+      openPage(tab);
+      assert(main.children.length>0&& !byId("notice").textContent.includes("workspace error"),"page "+tab);
+    }
+    assert(!events.some(e=>["workspace-assist","request","export","report-classify","link"].includes(e.type)),"no provider, export or link");
+    return "PASS · "+count+" session and annotation checks";
+  }catch(e){return "FAIL after "+count+" · "+e+" · "+e.stack;}
+})()
