@@ -60,6 +60,11 @@ class EvidenceTests(unittest.TestCase):
         )
         self.assertEqual(metadata["status"], "Submitted (reported)")
 
+    def test_venue_requires_source_evidence(self):
+        fields = ("Peer Review Entry", "Title: Fictional study", "Manuscript ID: DEMO-2026-9999", "Status: Assigned")
+        self.assertFalse(self.inspect("review.txt", *fields).get("venue"))
+        self.assertEqual(self.inspect("review.txt", *fields, "Venue: Fictional Journal")["venue"], "Fictional Journal")
+
     def test_blank_entry_sheet_creates_no_record(self):
         metadata = self.inspect(
             "review.txt", "Peer Review Entry", "Title:", "Venue:", "Status:"

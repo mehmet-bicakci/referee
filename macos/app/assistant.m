@@ -124,8 +124,11 @@ static NSString *answer(Provider provider, NSData *data) {
 }
 
 - (void)providerChanged:(NSPopUpButton *)menu {
-    Provider provider = menu.indexOfSelectedItem;
-    self.addressField.stringValue = endpointFor(provider);
+    NSInteger choice = menu.indexOfSelectedItem;
+    BOOL selected = choice > 0;
+    Provider provider = selected ? (Provider)(choice - 1) : OpenAI;
+    self.addressField.stringValue = selected ? endpointFor(provider) : @"";
+    self.modelField.enabled = self.secretField.enabled = selected;
     self.addressField.editable = provider == Compatible;
     self.secretField.stringValue = @"";
     self.secretField.placeholderString = @"session only";
@@ -177,6 +180,7 @@ static NSString *answer(Provider provider, NSData *data) {
     alert.messageText = @"ai connection";
     alert.informativeText = @"settings last until disconnect or quit. custom providers require a full https chat completions url for an approved external provider.";
     NSPopUpButton *menu = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    [menu addItemWithTitle:@"Choose a provider…"];
     [menu addItemsWithTitles:providerNames()];
     menu.target = self;
     menu.action = @selector(providerChanged:);
@@ -184,7 +188,7 @@ static NSString *answer(Provider provider, NSData *data) {
     self.addressField.placeholderString = @"https://example.org/v1/chat/completions";
     self.modelField = [NSTextField textFieldWithString:@""];
     self.secretField = [[NSSecureTextField alloc] initWithFrame:NSZeroRect];
-    [menu selectItemAtIndex:self.provider];
+    [menu selectItemAtIndex:(self.endpoint ? self.provider + 1 : 0)];
     [self providerChanged:menu];
     if (self.endpoint) {
         self.addressField.stringValue = self.endpoint.absoluteString;
@@ -211,7 +215,11 @@ static NSString *answer(Provider provider, NSData *data) {
             break;
         }
         if (response != NSAlertFirstButtonReturn) break;
-        Provider provider = menu.indexOfSelectedItem;
+        if (menu.indexOfSelectedItem <= 0) {
+            alert.informativeText = @"Choose an approved provider first.";
+            continue;
+        }
+        Provider provider = (Provider)(menu.indexOfSelectedItem - 1);
         NSURL *endpoint = checkedEndpoint(provider,trimmed(self.addressField.stringValue));
         NSString *model = trimmed(self.modelField.stringValue);
         NSString *secret = trimmed(self.secretField.stringValue);

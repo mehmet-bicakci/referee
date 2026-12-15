@@ -205,8 +205,8 @@ static NSString *resource(NSString *name, NSString *extension) {
     NSString *title = string(self.row[@"title"]);
     NSString *identifier = string(self.row[@"id"]);
     NSString *venue = string(self.row[@"venue"]);
-    NSString *meta = [@[identifier, venue.lowercaseString] componentsJoinedByString:identifier.length && venue.length ? @"  ·  " : @""];
-    [self call:@"start" value:@{@"title":title.length ? title.lowercaseString : (identifier.length ? identifier : @"referee · review workspace"),
+    NSString *meta = [@[identifier, venue] componentsJoinedByString:identifier.length && venue.length ? @"  ·  " : @""];
+    [self call:@"start" value:@{@"title":title.length ? title : (identifier.length ? identifier : @"referee · review workspace"),
         @"meta":meta,@"draft":self.draft,@"exists":@(self.draft.count>0),
         @"history":self.store.history,@"provider":self.assistant.providerLabel}];
     [self scan];

@@ -159,7 +159,7 @@ class InitializationTests(unittest.TestCase):
                            check=True, timeout=20)
             initial = config.read_bytes()
             self.assertEqual(json.loads(initial)["timezone"], "America/New_York")
-            subprocess.run([*cli, "--init", "--timezone", "Europe/Berlin"], capture_output=True,
+            subprocess.run([*cli, "--init", "--timezone", "Europe/Paris"], capture_output=True,
                            check=True, timeout=20)
             self.assertEqual(config.read_bytes(), initial)
             subprocess.run(cli, capture_output=True, check=True, timeout=20)

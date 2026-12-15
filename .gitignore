@@ -87,6 +87,7 @@
 !/macos/app/evidence.h
 !/macos/app/evidence.m
 !/macos/app/identity.h
+!/macos/app/review-layout.h
 !/macos/app/identity.m
 !/macos/app/inference.h
 !/macos/app/inference.m

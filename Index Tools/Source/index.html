@@ -140,7 +140,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const dateText = value => {
   const date = new Date(value + "T00:00:00Z");
-  return Number.isNaN(date.getTime()) ? "" : dateFormat.format(date).toLowerCase();
+  return Number.isNaN(date.getTime()) ? "" : dateFormat.format(date);
 };
 const statusClass = {
   "Submitted (verified)": "verified", "Service certified": "certified",
@@ -179,7 +179,7 @@ const updated = byId("updated");
 updated.dateTime = data.updated;
 updated.textContent = "updated " + new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short"
-}).format(new Date(data.updated)).toLowerCase();
+}).format(new Date(data.updated));
 const work = row => row.workflow || {state:"needs_confirmation",basis:"source_evidence_only"};
 const counts = data.workflow_summary || {};
 byId("summary").textContent = rows.length + " records · " + (counts.completed ?? 0) + " completed · " + (counts.open ?? 0) + " open · " + rows.filter(row => row.status === "Submitted (verified)").length + " documented submissions · " + rows.filter(row => row.status === "Service certified").length + " certificate-backed";

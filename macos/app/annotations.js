@@ -121,7 +121,7 @@ const Clips=(()=>{
   }
   function pageView(){
     const box=card("reading");
-    hint(box,"select text on the right and choose pin selection. use pin area for a figure or table, or scan page for on-device text recognition.");
+    hint(box,"select text in the manuscript and choose pin selection. use pin area for a figure or table, or scan page for on-device text recognition.");
     const currentPage=node(box,"small",position?pageLabel(position):"open a pdf and save a place to return to.");
     currentPage.id="reading-position";
     const tools=line(box,"flow");

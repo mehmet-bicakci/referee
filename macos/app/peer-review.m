@@ -75,17 +75,18 @@ static NSDictionary *readSnapshot(NSURL *root) {
         if (!due || ![[date stringFromDate:due] isEqual:value]) return nil;
         if (!next || [due compare:next] == NSOrderedAscending) next = due;
     }
-    date.dateFormat = @"d MMM yyyy";
-    NSString *nextDate = next ? [date stringFromDate:next].lowercaseString : @"";
+    date.locale = NSLocale.currentLocale;
+    [date setLocalizedDateFormatFromTemplate:@"yMMMd"];
+    NSString *nextDate = next ? [date stringFromDate:next] : @"";
     NSISO8601DateFormatter *iso = [[NSISO8601DateFormatter alloc] init];
     NSString *generated = calendar[@"generated_at"];
     NSDate *time = [generated isKindOfClass:NSString.class] ? [iso dateFromString:generated] : nil;
     if (!time) return nil;
     date.timeZone = NSTimeZone.localTimeZone;
-    date.dateFormat = @"d MMM, HH:mm";
+    [date setLocalizedDateFormatFromTemplate:@"MMMdjm"];
     return @{@"revision": revision, @"open": workflow[@"open"], @"completed": workflow[@"completed"],
              @"toConfirm": workflow[@"needs_confirmation"], @"undated": @(undated.count),
-             @"due": nextDate, @"asOf": [date stringFromDate:time].lowercaseString};
+             @"due": nextDate, @"asOf": [date stringFromDate:time]};
 }
 
 static int runCommand(NSURL *root, NSString *binary, NSArray *arguments) {
@@ -105,7 +106,7 @@ static NSString *stringValue(id value) {
 }
 
 static NSString *reviewTitle(NSDictionary *row) {
-    NSString *title = stringValue(row[@"title"]).lowercaseString;
+    NSString *title = stringValue(row[@"title"]);
     if (title.length) return title;
     NSString *identifier = stringValue(row[@"id"]);
     return identifier.length ? identifier : row[@"workflow"][@"review_key"];
@@ -203,7 +204,7 @@ static NSString *dueLabel(NSDictionary *work) {
     NSCalendar *calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
     calendar.timeZone = [NSTimeZone timeZoneWithName:stringValue(work[@"timezone"])] ?: NSTimeZone.localTimeZone;
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
-    formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_GB"];
+    formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     formatter.timeZone = calendar.timeZone;
     formatter.dateFormat = @"yyyy-MM-dd";
     NSDate *date = [formatter dateFromString:due];
@@ -211,10 +212,11 @@ static NSString *dueLabel(NSDictionary *work) {
     NSInteger days = [calendar components:NSCalendarUnitDay fromDate:[calendar startOfDayForDate:NSDate.date] toDate:date options:0].day;
     NSString *relative = days == 0 ? @"today" : days == 1 ? @"tomorrow" :
         [NSString stringWithFormat:@"%ld day%@ %@", (long)labs(days), labs(days) == 1 ? @"" : @"s", days < 0 ? @"overdue" : @"left"];
-    formatter.dateFormat = @"d MMM yyyy";
+    formatter.locale = NSLocale.currentLocale;
+    [formatter setLocalizedDateFormatFromTemplate:@"yMMMd"];
     NSString *time = stringValue(work[@"deadline_time"]);
     NSString *cutoff = time.length ? [NSString stringWithFormat:@" · %@ %@",time,work[@"timezone"]] : @"";
-    return [NSString stringWithFormat:@"%@ · %@%@",relative,[formatter stringFromDate:date].lowercaseString,cutoff];
+    return [NSString stringWithFormat:@"%@ · %@%@",relative,[formatter stringFromDate:date],cutoff];
 }
 
 static NSString *pythonPath(NSURL *root) {
@@ -575,7 +577,7 @@ static NSStackView *vertical(NSArray<NSView *> *views, CGFloat spacing) {
         [details addObject:[state isEqual:@"open"] ? @"open" : @"to confirm"];
     [details addObject:dueLabel(row[@"workflow"])];
     if (stringValue(row[@"id"]).length) [details addObject:row[@"id"]];
-    if (stringValue(row[@"venue"]).length) [details addObject:[row[@"venue"] lowercaseString]];
+    if (stringValue(row[@"venue"]).length) [details addObject:row[@"venue"]];
     if ([row[@"year"] isKindOfClass:NSNumber.class]) [details addObject:[row[@"year"] stringValue]];
     NSTextField *subtitle = label([details componentsJoinedByString:@"  ·  "],12,NSFontWeightRegular,NSColor.secondaryLabelColor);
     subtitle.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -715,14 +717,14 @@ static NSStackView *vertical(NSArray<NSView *> *views, CGFloat spacing) {
     NSOpenPanel *panel=NSOpenPanel.openPanel;
     panel.canChooseDirectories=YES;panel.canChooseFiles=NO;
     panel.allowsMultipleSelection=NO;panel.directoryURL=self.root.URLByDeletingLastPathComponent;
-    panel.message=@"Select the existing peer reviewing folder. Referee won’t move or replace any files.";
+    panel.message=@"Select the existing Referee 3 archive folder. Referee won’t move or replace any files.";
     panel.prompt=@"Reconnect";
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result){
         if(result!=NSModalResponseOK)return;
         NSURL *chosen=panel.URL;
         NSString *oldPath=self.root.path.stringByResolvingSymlinksInPath;
         if(![chosen.path.stringByResolvingSymlinksInPath isEqual:oldPath]){
-            self.feedback.stringValue=@"select the existing peer reviewing folder; no folder was changed.";return;
+            self.feedback.stringValue=@"select the existing Referee 3 archive folder. No files were moved.";return;
         }
         if([chosen startAccessingSecurityScopedResource]){
             [self.scopedArchiveAccess stopAccessingSecurityScopedResource];

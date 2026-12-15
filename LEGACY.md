@@ -1,6 +1,6 @@
 # Referee 1.x
 
-These instructions are for the existing 1.x tools under `Index Tools`. For Referee 3.0, use the [Mac guide](macos/README.md). Keep the two archives separate.
+These instructions are for the existing 1.x tools under `Index Tools`. For Referee 3.0.1, use the [Mac guide](macos/README.md). Keep the two archives separate.
 
 A local workspace for academic peer review. Track deadlines, read manuscripts alongside your notes, and prepare separate reports for authors and editors.
 

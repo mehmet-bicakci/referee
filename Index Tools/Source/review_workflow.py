@@ -11,8 +11,8 @@ import json
 from zoneinfo import ZoneInfo
 
 
-DEFAULTS = {"version": 1, "timezone": "Europe/Berlin",
-            "reminder_days": [14, 7, 2, 1], "reminder_time": "09:00", "records": {}}
+DEFAULTS = {"version": 1, "timezone": "UTC",
+            "reminder_days": [], "reminder_time": None, "records": {}}
 STATES = {"open", "completed", "needs_confirmation"}
 
 
@@ -45,14 +45,15 @@ def validate_workflow(value):
     result = deepcopy(DEFAULTS) | deepcopy(value)
     ZoneInfo(result["timezone"])
     days = result["reminder_days"]
-    if (not isinstance(days, list) or not days or len(days) > 8 or
+    if (not isinstance(days, list) or len(days) > 8 or
             any(type(day) is not int or not 1 <= day <= 365 for day in days)):
-        raise ValueError("reminder_days must contain one to eight integer offsets from 1 to 365")
+        raise ValueError("reminder_days must be empty or contain up to eight integer offsets from 1 to 365")
     result["reminder_days"] = sorted(set(days), reverse=True)
     reminder_time = result["reminder_time"]
-    if not isinstance(reminder_time, str) or len(reminder_time) != 5:
-        raise ValueError("reminder_time must be HH:MM")
-    time.fromisoformat(reminder_time)
+    if days or reminder_time is not None:
+        if not isinstance(reminder_time, str) or len(reminder_time) != 5:
+            raise ValueError("set reminder_time to HH:MM when enabling reminders")
+        time.fromisoformat(reminder_time)
     if not isinstance(result["records"], dict):
         raise ValueError("review workflow records must be an object")
     for key, record in result["records"].items():
@@ -137,14 +138,16 @@ def reminder_plan(due_date, timezone, offsets, reminder_time, now=None, deadline
     """All-day events begin at midnight; reminder instants are explicit local times.
 
     now filters elapsed alerts for consumers creating/updating a native calendar
-    event. Dates are advanced in the named zone, preserving 09:00 over DST.
+    event. Dates are advanced in the named zone, preserving the chosen local time over DST.
     """
     due = date.fromisoformat(iso_date(due_date, "due_date"))
     zone = ZoneInfo(timezone)
-    hour = time.fromisoformat(reminder_time)
     start = datetime.combine(due, time.fromisoformat(deadline_time) if deadline_time else time.min, zone)
     if now is not None and now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
+    if not offsets:
+        return []
+    hour = time.fromisoformat(reminder_time)
     result = []
     for days in sorted(set(offsets), reverse=True):
         at = datetime.combine(due - timedelta(days=days), hour, zone)

@@ -6,15 +6,17 @@ Referee helps you separate audiences and inspect what you share. It cannot certi
 
 Use an access-controlled, encrypted computer and a private archive outside the source checkout. Check whether backups, cloud sync, device management and browser extensions are appropriate for the assignment. Keep the software and its dependencies in a trusted location. Do not run programs supplied with review material.
 
-## Referee 3.0 for Mac
+## Referee 3.0.1 for Mac
 
 Every review opens in strict mode with AI off. When a journal explicitly permits writing assistance, you can configure a separate ChatGPT sign-in or HTTPS provider. The app asks for the policy, date and allowed task, then shows the outbound instructions and text for approval. Selected assessments, questions or report text may identify the reviewer or manuscript. Provider sign-in and approved requests require network access. The provider may retain the data. Linked PDFs are not attached by the writing tools.
+
+Generated reports credit Referee without a link to a developer account. Check your own disclosures, copied text, document properties and any previously exported reports for identifying information before submission. Referee cannot guarantee anonymity.
 
 **Native draft protection is optional and off by default.** A passphrase protects one round’s draft and saved versions. Protect the archive, browser data, exported reports, backups and retained files separately. The inbox can move files after verifying a stored copy. Retained files live under `~/Library/Application Support/Referee 3` in a directory determined by the archive path. The app does not install a background watcher. Read the [Mac guide](macos/README.md) before choosing a storage location.
 
 ## Referee 1.x
 
-The following settings and storage details apply to the earlier tools in `Index Tools`. The 3.0 app does not include the local model option.
+The following settings and storage details apply to the earlier tools in `Index Tools`. The 3.x app does not include the local model option.
 
 ## Choose a processing mode
 

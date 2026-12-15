@@ -126,8 +126,16 @@ class DecisionPreviewTests(unittest.TestCase):
 
 
 class CalendarTests(unittest.TestCase):
+    def test_reminders_are_opt_in_and_require_a_time(self):
+        config = workflow.validate_workflow({"version": 1})
+        self.assertEqual(config["reminder_days"], [])
+        self.assertIsNone(config["reminder_time"])
+        self.assertEqual(workflow.reminder_plan("2027-01-21", "UTC", [], None), [])
+        with self.assertRaises(ValueError):
+            workflow.validate_workflow({"version": 1, "reminder_days": [3]})
+
     def test_expired_two_week_reminder_is_not_replayed(self):
-        plan = workflow.reminder_plan("2026-12-09", "Europe/Berlin", [14,7,2,1], "09:00",
+        plan = workflow.reminder_plan("2026-12-09", "Europe/Paris", [14,7,2,1], "09:00",
                                       now=datetime.fromisoformat("2026-11-30T11:00:00+01:00"))
         self.assertEqual([p["days_before"] for p in plan], [7,2,1])
         self.assertEqual([p["minutes_before"] for p in plan], [9540,2340,900])
@@ -135,12 +143,12 @@ class CalendarTests(unittest.TestCase):
 
     def test_dst_preserves_local_reminder_time(self):
         for due, expected in [("2027-03-29", 2280), ("2027-11-01", 2400)]:
-            plan = workflow.reminder_plan(due, "Europe/Berlin", [2], "09:00")
+            plan = workflow.reminder_plan(due, "Europe/Paris", [2], "09:00")
             self.assertEqual(plan[0]["minutes_before"], expected)
             self.assertIn("T09:00:00", plan[0]["at"])
 
     def test_native_alert_capacity_rolls_next_and_final(self):
-        alerts = workflow.reminder_plan("2026-12-09", "Europe/Berlin", [14,7,2,1], "09:00")
+        alerts = workflow.reminder_plan("2026-12-09", "Europe/Paris", [14,7,2,1], "09:00")
         selected = workflow.select_native_alerts(alerts, datetime.fromisoformat("2026-11-30T11:00:00+01:00"))
         self.assertEqual([a["days_before"] for a in selected], [7,1])
         selected = workflow.select_native_alerts(alerts, datetime.fromisoformat("2026-12-03T08:00:00+01:00"))
@@ -156,11 +164,13 @@ class CalendarTests(unittest.TestCase):
         for secret in ["SECRET-26", "PRIVATE_SYNTHETIC_TITLE", "PRIVATE_SYNTHETIC_SOURCE", "scope"]:
             self.assertNotIn(secret,text)
         self.assertEqual(len(payload["open_reviews"]),1)
+        self.assertEqual(payload["open_reviews"][0]["alerts"], [])
         self.assertIsNone(payload["open_reviews"][0]["deadline_time"])
 
     def test_reschedule_reuses_identity_and_completion_moves_to_closed(self):
         raw = [row("EXAMPLE-26-001", "Assigned")]
         config = workflow.confirm_all_except(raw,workflow.DEFAULTS,"EXAMPLE-26-001","2026-12-09","2026-11-30T11:00:00+01:00",1)
+        config.update(reminder_days=[3], reminder_time="08:30")
         rows, config = workflow.apply_workflow(raw,config)
         first=workflow.calendar_payload(rows,config,"rev1")["open_reviews"][0]
         config["records"][raw[0]["key"]]["due_date"]="2026-12-16"
@@ -191,7 +201,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertTrue((root/"Index Tools/Source/reviewer_helper.html").exists())
             self.assertTrue((root/"Index Tools/Reviewer-Methodological-Guide.md").exists())
             (root/"New Reviews/review.txt").write_text("Peer Review Entry\nTitle: fictional title\nVenue: fictional venue\nManuscript ID: SAMPLE-26-101\nStatus: Assigned\n")
-            builder.build_index(root,None,ZoneInfo("Europe/Berlin"))
+            builder.build_index(root,None,ZoneInfo("Europe/Paris"))
             aggregate=json.loads((root/"Index Tools/Peer-Review-Status.json").read_text())
             calendar=json.loads((root/"Index Tools/Peer-Review-Calendar.json").read_text())
             self.assertEqual(aggregate["version"],2)

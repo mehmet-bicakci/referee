@@ -10,8 +10,9 @@ const Sessions=(()=>{
     const pref=d.appearance;
     if(pref!==undefined){
       if(!pref||typeof pref!=="object"||Array.isArray(pref))return false;
-      if(Object.keys(pref).some(k=>!["theme","size","roomy","resume"].includes(k)))return false;
+      if(Object.keys(pref).some(k=>!["theme","size","roomy","resume","paperSide"].includes(k)))return false;
       if(pref.theme!==undefined&&!Object.hasOwn(palettes,pref.theme))return false;
+      if(pref.paperSide!==undefined&&!["left","right"].includes(pref.paperSide))return false;
       if(pref.size!==undefined&&!Object.hasOwn(sizes,pref.size))return false;
       if(["roomy","resume"].some(k=>pref[k]!==undefined&&typeof pref[k]!=="boolean"))return false;
     }
@@ -63,7 +64,7 @@ const Sessions=(()=>{
     const nav=byId("nav"),extra=byId("tools");
     const primary=tabs.slice(0,3);
     const mode=page==="forms"?"report":primary.includes(page)?page:"review";
-    if(mode!==lastMode){lastMode=mode;send("layout",{mode});}
+    if(mode!==lastMode){lastMode=mode;send("layout",{mode,paperSide:preferences().paperSide||"left"});}
     if(!navState || !navState.more.isConnected){
       nav.replaceChildren();extra.replaceChildren();
       const links=new Map();
@@ -186,9 +187,14 @@ const Sessions=(()=>{
     const row=line(parent);
     select(row,palettes,prefs.theme||"auto","panel appearance",v=>{prefs.theme=v;apply();save()});
     select(row,sizes,prefs.size||"regular","reading size",v=>{prefs.size=v;apply();save()});
+    select(row,{left:"paper on the left",right:"paper on the right"},prefs.paperSide||"left","manuscript position",v=>{
+      prefs.paperSide=v;
+      send("layout",{mode:lastMode,paperSide:v});
+      save();
+    });
     check(parent,"more space between lines",prefs,"roomy",apply);
     check(parent,"reopen my last question in focus mode and return to the saved pdf page",prefs,"resume");
-    hint(parent,"these settings stay in this review round. the paper stays on the right. drag the divider to adjust either pane.");
+    hint(parent,"these settings stay in this review round. choose the paper position and drag the divider to adjust either pane.");
     const short=node(parent,"details");node(short,"summary","keyboard shortcuts in the review pane");
     hint(short,"⌥ 1 reading · ⌥ 2 review · ⌥ 3 report · ⌥ ↑ previous question · ⌥ ↓ next question · ⌥ 0 full screen. arrow shortcuts pause inside text fields.");
     const summary=node(parent,"details");node(summary,"summary","my progress and time");

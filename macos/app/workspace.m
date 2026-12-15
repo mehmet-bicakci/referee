@@ -1,4 +1,5 @@
 #import "workspace.h"
+#import "review-layout.h"
 #import "reader.h"
 #import "drafts.h"
 #import "report.h"
@@ -54,7 +55,8 @@ static NSDictionary *authorizedAssistance(NSDictionary *draft, NSDictionary *dat
         permissions[mode] != (__bridge id)kCFBooleanTrue || !validPolicyDate(string(draft[@"checked"])) ||
         ![string(draft[@"policySource"]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) return nil;
     NSString *language = string(draft[@"language"]);
-    if (![mode isEqual:@"polish"] && ![language isEqual:data[@"language"]]) return nil;
+    if (![mode isEqual:@"polish"] && (![language isEqual:data[@"language"]] ||
+        ![language stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length)) return nil;
     NSString *text = string(data[@"text"]);
     id context = nil;
     if ([scope isEqual:@"assessment"]) {
@@ -260,10 +262,12 @@ static NSDictionary *readLocalDraft(ReviewDraftStore *store, NSError **error) {
     [config.userContentController addScriptMessageHandler:self name:@"review"];
     _web = [[WKWebView alloc] initWithFrame:NSMakeRect(0,0,500,frame.size.height) configuration:config];
     _web.navigationDelegate = self;
-    [split addArrangedSubview:_web];
+    split.arrangesAllSubviews = NO;
     [split addArrangedSubview:_reader];
+    [split addArrangedSubview:_web];
     [window.contentView addSubview:split];
-    [split setPosition:floor(frame.size.width*0.48) ofDividerAtIndex:0];
+    NSDictionary *viewOptions = [_draft[@"appearance"] isKindOfClass:NSDictionary.class] ? _draft[@"appearance"] : nil;
+    setReviewLayout(split, _reader, @"review", string(viewOptions[@"paperSide"]));
     NSString *html = resource(@"workspace",@"html");
     for (NSString *name in @[@"methods",@"review-tools",@"workspace",@"sessions",@"annotations",@"revisions",@"consistency",@"report-edits",@"journal-forms"]) {
         NSString *marker=[NSString stringWithFormat:@"/*%@*/",name];
@@ -310,11 +314,11 @@ static NSDictionary *readLocalDraft(ReviewDraftStore *store, NSError **error) {
     NSString *title = string(self.row[@"title"]);
     NSString *identifier = string(self.row[@"id"]);
     NSString *venue = string(self.row[@"venue"]);
-    NSString *meta = [@[identifier, venue.lowercaseString] componentsJoinedByString:identifier.length && venue.length ? @"  ·  " : @""];
+    NSString *meta = [@[identifier, venue] componentsJoinedByString:identifier.length && venue.length ? @"  ·  " : @""];
     NSString *opened = string([self.row[@"workflow"][@"native_rounds"] lastObject][@"opened_at"]);
     if (opened.length >= 10) meta = [@[meta,[@"revision opened " stringByAppendingString:[opened substringToIndex:10]]] componentsJoinedByString:@" · "];
     if ([self.row[@"keptOnly"] boolValue]) meta=[meta stringByAppendingString:@" · kept PDFs · archive entry unavailable"];
-    [self call:@"start" value:@{@"title":title.length ? title.lowercaseString : (identifier.length ? identifier : @"referee · review workspace"),
+    [self call:@"start" value:@{@"title":title.length ? title : (identifier.length ? identifier : @"referee · review workspace"),
         @"meta":meta,@"draft":self.draft,@"protected":@(self.store.isProtected),@"exists":@(hasSavedDraft),
         @"history":self.store.history,@"savedAt":self.store.lastSavedLabel,@"provider":self.assistant.providerLabel,@"earlierRounds":self.earlierRounds}];
     NSDictionary *initialPin=[self.reader pinCurrentPage];
@@ -648,10 +652,7 @@ static NSDictionary *readLocalDraft(ReviewDraftStore *store, NSError **error) {
     else if ([type isEqual:@"find"]) [self.reader findTerm:string(data[@"term"])];
     else if ([type isEqual:@"page"]) [self.reader showPage:[data[@"number"] unsignedIntegerValue]];
     else if ([type isEqual:@"layout"]) {
-        CGFloat width=self.reviewSplit.bounds.size.width;
-        NSString *mode=string(data[@"mode"]);
-        CGFloat fraction=[mode isEqual:@"reading"] ? .29 : ([mode isEqual:@"report"] ? .60 : .48);
-        [self.reviewSplit setPosition:floor(MIN(width-390,MAX(325,width*fraction))) ofDividerAtIndex:0];
+        setReviewLayout(self.reviewSplit, self.reader, string(data[@"mode"]), string(data[@"paperSide"]));
     } else if ([type isEqual:@"fullscreen"]) [self.window toggleFullScreen:nil];
     else if ([type isEqual:@"open-capture"]) {
         __weak ReviewWorkspace *weak=self;

@@ -48,7 +48,7 @@ static NSDictionary *readSnapshot(NSURL *root) {
         if (!next || [due compare:next] == NSOrderedAscending) next = due;
     }
     date.dateFormat = @"d MMM yyyy";
-    NSString *nextDate = next ? [date stringFromDate:next].lowercaseString : @"";
+    NSString *nextDate = next ? [date stringFromDate:next] : @"";
     NSISO8601DateFormatter *iso = [[NSISO8601DateFormatter alloc] init];
     NSString *generated = calendar[@"generated_at"];
     NSDate *time = [generated isKindOfClass:NSString.class] ? [iso dateFromString:generated] : nil;
@@ -57,7 +57,7 @@ static NSDictionary *readSnapshot(NSURL *root) {
     date.dateFormat = @"d MMM, HH:mm";
     return @{@"revision": revision, @"open": workflow[@"open"], @"completed": workflow[@"completed"],
              @"toConfirm": workflow[@"needs_confirmation"], @"undated": @(undated.count),
-             @"due": nextDate, @"asOf": [date stringFromDate:time].lowercaseString};
+             @"due": nextDate, @"asOf": [date stringFromDate:time]};
 }
 
 // Never execute Python from an archive directory. Only use the bundled scripts.
@@ -92,7 +92,7 @@ static NSString *stringValue(id value) {
 }
 
 static NSString *reviewTitle(NSDictionary *row) {
-    NSString *title = stringValue(row[@"title"]).lowercaseString;
+    NSString *title = stringValue(row[@"title"]);
     if (title.length) return title;
     NSString *identifier = stringValue(row[@"id"]);
     return identifier.length ? identifier : row[@"workflow"][@"review_key"];
@@ -160,7 +160,7 @@ static NSString *dueLabel(NSDictionary *work) {
     formatter.dateFormat = @"d MMM yyyy";
     NSString *time = stringValue(work[@"deadline_time"]);
     NSString *cutoff = time.length ? [NSString stringWithFormat:@" · %@ %@",time,work[@"timezone"]] : @"";
-    return [NSString stringWithFormat:@"%@ · %@%@",relative,[formatter stringFromDate:date].lowercaseString,cutoff];
+    return [NSString stringWithFormat:@"%@ · %@%@",relative,[formatter stringFromDate:date],cutoff];
 }
 
 static NSString *pythonPath(void) {
@@ -392,7 +392,7 @@ static NSStackView *vertical(NSArray<NSView *> *views, CGFloat spacing) {
     name.toolTip = title;
     NSMutableArray *details = [NSMutableArray arrayWithObject:dueLabel(row[@"workflow"])];
     if (stringValue(row[@"id"]).length) [details addObject:row[@"id"]];
-    if (stringValue(row[@"venue"]).length) [details addObject:[row[@"venue"] lowercaseString]];
+    if (stringValue(row[@"venue"]).length) [details addObject:row[@"venue"]];
     NSTextField *subtitle = label([details componentsJoinedByString:@"  ·  "],12,NSFontWeightRegular,NSColor.secondaryLabelColor);
     subtitle.lineBreakMode = NSLineBreakByTruncatingTail;
     subtitle.toolTip = subtitle.stringValue;

@@ -29,8 +29,8 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key><string>peer-review.icns</string>
     <key>CFBundleExecutable</key><string>peer-review</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>39</string>
-    <key>CFBundleShortVersionString</key><string>3.0</string>
+    <key>CFBundleVersion</key><string>40</string>
+    <key>CFBundleShortVersionString</key><string>3.0.1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>

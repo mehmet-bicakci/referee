@@ -200,7 +200,7 @@ function start(data) {
   draft.external = false;
   busy = false;
   pending = null;
-  draft.language ||= "English";
+  if(typeof draft.language!=="string")draft.language="";
   draft.use ||= [];
   versions = Array.isArray(data.history)?data.history:[];
   recoveryView=null;checkpointSelection="";checkpointAudience="author";savePhase="saved";
@@ -407,7 +407,7 @@ function review() {
       Sessions.reset();draw();
     });
   }
-  if(draft.privacy!=="strict")field(box,"translation target",draft,"language",0,"English");
+  if(draft.privacy!=="strict")field(box,"translation target",draft,"language",0,"choose a language");
   const modules = line(expanded,"flow");
   const body = node(main,"div");
   function renderQuestions() {
@@ -594,7 +594,7 @@ function compose(target=audience) {
   }
   return result.join("\n\n");
 }
-const provenance="Prepared by a human reviewer using Referee (https://github.com/mehmet-bicakci/referee).";
+const provenance="Prepared by a human reviewer using Referee.";
 const actionsUsed={"translate-only":"translation",translate:"translation and language editing",polish:"language editing",
   synthesize:"drafting from reviewer assessments in the selected language",guide:"methodological guidance","workspace-review":"local evidence retrieval and initial review drafting, checked by the reviewer",
   "import-placement":"local AI-assisted placement of existing report text, approved by the reviewer"};
@@ -614,8 +614,18 @@ function disclosureText(item) {
 }
 function neutralizeDisclosure(item) {
   // Retain user-written additions, keeping provenance separate from editable text.
+  const generated=disclosureText(item);
   if (item.disclosure===undefined || item.disclosure===item.generated) item.disclosure="";
-  item.generated=disclosureText(item);
+  else if (typeof item.disclosure==="string") {
+    // Older drafts may lack the generated field. Remove only a known credit
+    // at the beginning, keeping any separate journal-specific text intact.
+    const extra=item.disclosure.replace(/^\s*Prepared by a human reviewer using Referee \(https:\/\/github\.com\/[a-z\d-]+\/referee\)\.(?=\s|$)/i,provenance);
+    if (extra!==item.disclosure) {
+      const prefix=extra.startsWith(generated) && /^\s|^$/.test(extra.slice(generated.length)) ? generated : provenance;
+      item.disclosure=extra.slice(prefix.length).trimStart();
+    }
+  }
+  item.generated=generated;
 }
 function identityWarnings(text, target) {
   const patterns = [
@@ -917,7 +927,7 @@ function report() {
   hint(ai,"draft connected paragraphs in the target language using only the selected questions, evidence locations and your assessments. verify every claim before replacing your report.");
   node(ai,"small",provider==="off" ? "ai is off · choose a provider in settings" : "using "+provider);
   if (provider.startsWith("chatgpt plan")) openLink(line(ai),"manage usage","https://chatgpt.com/settings/usage");
-  field(ai,"translation target",draft,"language",0,"English");
+  field(ai,"translation target",draft,"language",0,"choose a language");
   const edit = line(ai);
   button(edit,"generate language edits",()=>ask("polish",text.value)).disabled=busy;
   button(edit,"generate translation",()=>ask("translate-only",text.value)).disabled=busy;
@@ -1498,9 +1508,7 @@ function settings() {
     hint(box,"select ai writing tools in assistance to translate, edit or assemble selected text without giving a model access to linked pdfs.");
     hint(box,"only use an approved service. report text can contain confidential material. never send manuscript excerpts.");
   }
-  const links = line(box);
-  openLink(links,"taylor & francis","https://editorresources.taylorandfrancis.com/reviewer-guidelines/");
-  openLink(links,"mdpi","https://www.mdpi.com/reviewers");
+  hint(box,"use the policy supplied by this journal or editor. do not enter a private invitation link or access token.");
   const connection = card("ai connection");
   node(connection,"p",provider);
   hint(connection,"editing sends a selected report or one assessment with its question and location, including a private note only if explicitly selected. drafting sends the routed assessments, questions and locations for one audience.");

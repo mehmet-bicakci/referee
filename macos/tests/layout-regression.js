@@ -20,7 +20,7 @@
     click("discard import");click("hide import");
     draft.reports.author.text="Test word ".repeat(3500);
     draw();
-    assert(main.textContent.includes("about 7013 words"),"long-report count");
+    assert(main.textContent.includes("about 7007 words"),"long-report count");
     assert(!events.some(e=>e.type==="request"||e.type==="export"),"navigation and draft counts send nothing outside");
     return "PASS · "+checks+" narrow layout checks";
   }catch(e){return "FAIL after "+checks+": "+e+" / "+e.stack;}

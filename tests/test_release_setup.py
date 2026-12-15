@@ -50,6 +50,20 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(workbook.read_bytes(), (SOURCE / workbook.name).read_bytes())
             self.assertEqual(workbook.with_name("reviewer_helper.vexample.bak").read_bytes(), before)
 
+    def test_setup_starts_without_reminders_and_preserves_a_custom_schedule(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            builder.initialize(root)
+            path = root / "Index Tools/Review Workflow.json"
+            config = json.loads(path.read_text())
+            self.assertEqual(config["timezone"], "UTC")
+            self.assertEqual(config["reminder_days"], [])
+            self.assertIsNone(config["reminder_time"])
+            config.update(timezone="America/Toronto", reminder_days=[3], reminder_time="08:30")
+            path.write_text(json.dumps(config))
+            builder.initialize(root)
+            self.assertEqual(json.loads(path.read_text()), config)
+
     def test_workbook_update_refuses_links_and_conflicting_backups(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

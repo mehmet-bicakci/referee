@@ -831,8 +831,11 @@ const submissionAudiences = {
 function selectedSubmission() {
   const audience = byId("submission-audience").value === "editor" ? "editor" : "authors";
   const target = submissionAudiences[audience];
-  const comments = (state.fields[target.field] || "").replace(/\r\n?/g, "\n");
-  const credit = "Review prepared via Referee (GitHub: https://github.com/mehmet-bicakci/referee).";
+  // A pasted export may already end with the old generated credit. Keep
+  // saved input intact and replace just that footer in the outgoing copy.
+  const credit = "Prepared by a human reviewer using Referee.";
+  const comments = (state.fields[target.field] || "").replace(/\r\n?/g, "\n")
+    .replace(/(^|\n)Review prepared via Referee \(GitHub: https:\/\/github\.com\/[a-z\d-]+\/referee\)\.\s*$/i, "$1"+credit);
   const text = comments.trimEnd().endsWith(credit) ? comments : comments + "\n\n" + credit;
   return {...target, text, comments, ready: Boolean(comments.trim())};
 }

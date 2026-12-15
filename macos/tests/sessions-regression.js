@@ -62,6 +62,8 @@
     assert(!validate({...old,clips:[]}),"orphaned selection rejected");
     assert(!validate({...old,previousPlan:{...copy(old),notes:{bad:null}}}),"malformed previous plan");
     assert(!validate({...old,appearance:{resume:"yes"}}),"invalid preference");
+    assert(!validate({...old,appearance:{paperSide:"up"}}),"invalid paper position");
+    assert(validate({...old,appearance:{paperSide:"right"}}),"saved paper position");
     const incoming={text:"The updated fictional evidence is in table two.",route:"editor",location:"table 2"};
     const conflict={...copy(old),guidedAnswers:{[key]:incoming}};
     boot(copy(conflict));assert(Sessions.pending(),"legacy answer detected");

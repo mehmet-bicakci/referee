@@ -219,7 +219,7 @@ for (const [audience, text, excluded, filename] of [
     ['editor', editor, authors, 'review-confidential-comments-to-editor.docx'],
 ]) {
     submission.selectAudience(audience);
-    const credited = text + '\n\nReview prepared via Referee (GitHub: https://github.com/mehmet-bicakci/referee).';
+    const credited = text + '\n\nPrepared by a human reviewer using Referee.';
     assert.equal(submission.controls('submission-text').textContent, credited);
     await submission.controls('copy-submission').click();
     submission.controls('print-submission').click();
@@ -259,10 +259,14 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
 `], { input: Buffer.from(await blob.arrayBuffer()), encoding: 'utf8', timeout: 5000 });
     assert.equal(checked.status, 0, checked.stderr);
     assert.ok(checked.stdout.includes(text));
-    assert.ok(checked.stdout.includes('Review prepared via Referee (GitHub: https://github.com/mehmet-bicakci/referee).'));
+    assert.ok(checked.stdout.includes('Prepared by a human reviewer using Referee.'));
     for (const privateText of [excluded, ...canaries]) assert.ok(!checked.stdout.includes(privateText));
 }
 assert.equal(submission.stored(), savedSubmission);
+const previousCredit = workbook();
+previousCredit.set('report','My feedback.\n\nReview prepared via Referee (GitHub: https://github.com/example/referee).');
+previousCredit.selectAudience('authors');
+assert.equal(previousCredit.controls('submission-text').textContent,'My feedback.\n\nPrepared by a human reviewer using Referee.');
 submission.set('editor_note', '  ');
 assert.ok(submission.controls('export-docx').disabled);
 assert.ok(submission.controls('submission-document').hidden);

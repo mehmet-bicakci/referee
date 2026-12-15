@@ -34,7 +34,7 @@ SOURCE = Path(__file__).resolve().parent
 if str(SOURCE) not in sys.path:
     sys.path.insert(0, str(SOURCE))
 from review_workflow import (DEFAULTS, apply_workflow, calendar_payload,
-                             snapshot_document, workflow_summary)
+                             snapshot_document, validate_workflow, workflow_summary)
 HEADER_LIMIT = 12500
 STATUS = (
     "Materials only", "Assigned", "Review recorded",
@@ -610,7 +610,7 @@ def build_index(root, helper, timezone=None):
         documents, cache = read_entries(root, helper, cache_file)
         rows, shared = assemble(documents, overrides)
         rows, workflow = apply_workflow(rows, read_json(tools / "review workflow.json", DEFAULTS))
-        updated = datetime.now(timezone).astimezone(timezone).isoformat(timespec="seconds")
+        updated = datetime.now(timezone or ZoneInfo(workflow["timezone"])).isoformat(timespec="seconds")
         template = template_path(root).read_text(encoding="utf-8")
         if before != archive_signature(root):
             raise InputsChanged("archive files changed during extraction.")
@@ -704,11 +704,15 @@ def watch_changes(root, helper, timezone=None):
     previous = None
     last_day = None
     last_error = None
+    watch_zone = timezone
     print("watching the peer review archive and new reviews", flush=True)
     while True:
         try:
             current = archive_signature(root)
-            today = datetime.now(timezone).astimezone(timezone).date()
+            if timezone is None and current != previous:
+                workflow = validate_workflow(read_json(root / TOOLS / "review workflow.json", DEFAULTS))
+                watch_zone = ZoneInfo(workflow["timezone"])
+            today = datetime.now(watch_zone).date()
             if current != previous or today != last_day or not output.exists() or not handoff.exists() or not calendar.exists():
                 time.sleep(1.0)
                 if current == archive_signature(root):
@@ -716,7 +720,7 @@ def watch_changes(root, helper, timezone=None):
                     previous = current
                     last_day = today
                     last_error = None
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, ZoneInfoNotFoundError) as error:
             if str(error) != last_error:
                 print(f"index refresh failed: {error}", file=sys.stderr, flush=True)
                 last_error = str(error)

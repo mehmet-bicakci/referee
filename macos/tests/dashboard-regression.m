@@ -1,6 +1,7 @@
 // The runner substitutes only the archive locator and visible application launch.
 // Exercise real AppKit controls, with a synthetic list and no active inbox or model.
 #import "dashboard-fixture.m"
+#import "review-layout.h"
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wincomplete-implementation"
 @implementation ReviewAssistant
@@ -37,6 +38,24 @@ int main(){
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        VERIFY([reviewTitle(@{@"title":@"RNA and DNA"}) isEqual:@"RNA and DNA"]);
+        NSSplitView *demoSplit=[[NSSplitView alloc]initWithFrame:NSMakeRect(0,0,1100,700)];
+        demoSplit.vertical=YES;
+        demoSplit.arrangesAllSubviews=NO;
+        NSView *paper=[[NSView alloc]initWithFrame:NSMakeRect(0,0,500,700)];
+        NSView *reviewPane=[[NSView alloc]initWithFrame:paper.frame];
+        [demoSplit addArrangedSubview:paper];
+        [demoSplit addArrangedSubview:reviewPane];
+        [demoSplit adjustSubviews];
+        setReviewLayout(demoSplit,paper,@"review",@"left");
+        [demoSplit layoutSubtreeIfNeeded];
+        VERIFY(paper.frame.origin.x < reviewPane.frame.origin.x);
+        setReviewLayout(demoSplit,paper,@"reading",@"right");
+        [demoSplit layoutSubtreeIfNeeded];
+        VERIFY(paper.frame.origin.x > reviewPane.frame.origin.x && paper.frame.size.width > reviewPane.frame.size.width);
+        setReviewLayout(demoSplit,paper,@"report",@"left");
+        [demoSplit layoutSubtreeIfNeeded];
+        VERIFY(paper.frame.origin.x < reviewPane.frame.origin.x && paper.frame.size.width < reviewPane.frame.size.width);
         Fixture *setup = [Fixture new];
         [setup applicationDidFinishLaunching:[NSNotification notificationWithName:NSApplicationDidFinishLaunchingNotification object:NSApp]];
         VERIFY(!setup.root && !setup.timer && !setup.assistant && !setup.indexData && !setup.intakeCalls);

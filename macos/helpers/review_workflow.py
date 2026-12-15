@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 
 DEFAULTS = {"version": 1, "timezone": "UTC",
-            "reminder_days": [14, 7, 2, 1], "reminder_time": "09:00", "records": {}}
+            "reminder_days": [], "reminder_time": None, "records": {}}
 STATES = {"open", "completed", "needs_confirmation"}
 
 
@@ -48,20 +48,34 @@ def new_native_round(record, confirmed_at):
     record["native_rounds"] = prior + [{"id": secrets.token_hex(12), "opened_at": confirmed_at}]
 
 
+def setup_workflow(timezone="UTC", reminder_days=None, reminder_time=None):
+    """Build fresh settings only. Never infer a schedule from the host or another archive."""
+    if (reminder_days is None) != (reminder_time is None):
+        raise ValueError("use --reminder-days and --reminder-time together")
+    days = []
+    if reminder_days is not None:
+        parts = [part.strip() for part in reminder_days.split(",")]
+        if not all(re.fullmatch(r"[0-9]{1,3}", part) for part in parts):
+            raise ValueError("use comma-separated day offsets from 1 to 365")
+        days = [int(part) for part in parts]
+    return validate_workflow({"version": 1, "timezone": timezone,
+                              "reminder_days": days, "reminder_time": reminder_time})
+
+
 def validate_workflow(value):
     if not isinstance(value, dict) or value.get("version") != 1:
         raise ValueError("review workflow must have version 1")
     result = deepcopy(DEFAULTS) | deepcopy(value)
     ZoneInfo(result["timezone"])
     days = result["reminder_days"]
-    if (not isinstance(days, list) or not days or len(days) > 8 or
+    if (not isinstance(days, list) or len(days) > 8 or
             any(type(day) is not int or not 1 <= day <= 365 for day in days)):
-        raise ValueError("reminder_days must contain one to eight integer offsets from 1 to 365")
+        raise ValueError("reminder_days must contain at most eight integer offsets from 1 to 365")
     result["reminder_days"] = sorted(set(days), reverse=True)
     reminder_time = result["reminder_time"]
-    if not isinstance(reminder_time, str) or len(reminder_time) != 5:
-        raise ValueError("reminder_time must be HH:MM")
-    time.fromisoformat(reminder_time)
+    if days or reminder_time is not None:
+        if not isinstance(reminder_time, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", reminder_time):
+            raise ValueError("reminder_time must use 24-hour HH:MM")
     if not isinstance(result["records"], dict):
         raise ValueError("review workflow records must be an object")
     for key, record in result["records"].items():
@@ -157,14 +171,16 @@ def reminder_plan(due_date, timezone, offsets, reminder_time, now=None, deadline
     """All-day events begin at midnight; reminder instants are explicit local times.
 
     now filters elapsed alerts for consumers creating/updating a native calendar
-    event. Dates are advanced in the named zone, preserving 09:00 over DST.
+    event. Dates preserve the chosen local clock time in the named zone.
     """
     due = date.fromisoformat(iso_date(due_date, "due_date"))
     zone = ZoneInfo(timezone)
-    hour = time.fromisoformat(reminder_time)
     start = datetime.combine(due, time.fromisoformat(deadline_time) if deadline_time else time.min, zone)
     if now is not None and now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
+    if not offsets:
+        return []
+    hour = time.fromisoformat(reminder_time)
     result = []
     for days in sorted(set(offsets), reverse=True):
         at = datetime.combine(due - timedelta(days=days), hour, zone)

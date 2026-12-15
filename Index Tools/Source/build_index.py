@@ -43,16 +43,6 @@ STATUS = (
 )
 AERA = re.compile(r"\bAERA[ -]?(\d{2}|20\d{2})[\s_-]*(?:proceeding[ _-]*)?(\d{6,})\b", re.I)
 EDITORIAL = re.compile(r"(?<!\w)[A-Z]{2,10}(?:-[A-Z]{1,4})?-(?:\d{2,4}-){1,2}[A-Z]?\d{1,9}(?!\d)", re.I)
-VENUES = {
-    "AERJ": "African Educational Research Journal",
-    "AIA": "Advances in Autism",
-    "CBER": "British Educational Research Journal",
-    "JEG": "Journal for the Education of the Gifted",
-    "PONE": "PLOS ONE",
-    "SO": "SAGE Open",
-    "STEME": "STEM Education",
-    "UGTI": "Gifted & Talented International",
-}
 
 
 def clean(value):
@@ -171,9 +161,8 @@ def inspect(path, text_lines, embedded):
             detected_id = canonical_id(compact_id[1], allow_freeform=True)
     if not detected_id and re.search(r"Manuscript ID", header, re.I):
         detected_id = next((value for line in lines[:18] if (value := canonical_id(line))), "")
-    prefix = detected_id.partition("-")[0]
     conference = re.match(r"AERA (20\d{2}) ·", detected_id)
-    venue = VENUES.get(prefix, "")
+    venue = ""
     explicit_venue = field(lines[:24], r"venue|journal|conference")
     if explicit_venue and not re.match(r"^Manuscript ID|^[^:]{0,14}:\s*$", explicit_venue, re.I):
         venue = explicit_venue[:160]
@@ -529,9 +518,7 @@ def assemble(documents, overrides):
     resolved = {}
     for identity, records in by_paper.items():
         known_venues = {clean(meta.get("venue")).casefold() for _, meta, _ in records if meta.get("venue")}
-        known_prefix = isinstance(identity, str) and (
-            identity.partition("-")[0] in VENUES or identity.startswith("AERA ")
-        )
+        known_prefix = isinstance(identity, str) and identity.startswith("AERA ")
         scoped = isinstance(identity, str) and not known_prefix and len(known_venues) > 1
         if not scoped:
             resolved[identity] = records
@@ -756,6 +743,7 @@ def initialize(root, timezone=None):
 # Only replace published, unmodified workbooks on an explicit upgrade.
 # A routine rebuild must leave custom templates and earlier copies alone.
 WORKBOOK_RELEASES = {
+    "5315e4ec9fe8d72e664b508077e0f739b7a8421ffb117f72a1410514dbf17e5e": "1.2",
     "cf9db7681fc88a69b5ea0e4d28f483c65ec338dce35ed33603b1fd12f596fe84": "1.0",
     "5101385a5232d906304c859b3cd0caa28a0bcb3cb333f97ed886328fa1b5f7e3": "1.1",
 }

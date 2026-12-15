@@ -3,9 +3,14 @@
 set -eu
 umask 077
 src="${0:A:h}"
-if (( $# < 1 || $# > 2 )) || [[ "${2:-}" != "" && "${2:-}" != --demo ]]; then
-    print -u2 'Usage: zsh macos/setup.sh "/path/to/a/new folder" [--demo]'
+usage='Usage: zsh macos/setup.sh "/path/to/a/new folder" [--demo] [--timezone AREA/CITY] [--reminder-days N,N --reminder-time HH:MM]'
+if (( $# < 1 )); then
+    print -u2 -r -- "$usage"
     exit 2
+fi
+if [[ "$1" == --help || "$1" == -h ]]; then
+    print -r -- "$usage"
+    exit 0
 fi
 python=""
 for executable in /usr/local/bin/python3 /opt/homebrew/bin/python3 /usr/bin/python3; do
@@ -19,14 +24,41 @@ if [[ -z "$python" ]]; then
     exit 1
 fi
 
-# Use an exclusive mkdir so no installation can overwrite an existing folder.
-root="$("$python" -I -B - "$src" "$1" "${2:-}" <<'PY'
+# Validate all setup options before creating a folder. The prebuilt package
+# uses the same workflow validator as the app, after verifying the bundle.
+if [[ -d "$src/app" ]]; then
+    helpers="$src/helpers"
+else
+    /usr/bin/codesign --verify --strict --all-architectures "$src/referee.app"
+    helpers="$src/referee.app/Contents/Resources/helpers"
+fi
+root="$("$python" -I -B - "$src" "$helpers" "$@" <<'PY'
+import argparse
+import json
 from pathlib import Path
 import sys
 import uuid
+from zoneinfo import ZoneInfoNotFoundError
 src = Path(sys.argv[1])
 repo = src.parent
-target = Path(sys.argv[2]).expanduser()
+sys.path.insert(0, sys.argv[2])
+from review_workflow import setup_workflow
+
+parser = argparse.ArgumentParser(prog="zsh macos/setup.sh", allow_abbrev=False, add_help=False)
+parser.add_argument("folder", type=Path)
+parser.add_argument("--demo", action="store_true")
+parser.add_argument("--timezone", default="UTC")
+parser.add_argument("--reminder-days")
+parser.add_argument("--reminder-time")
+args = parser.parse_args(sys.argv[3:])
+try:
+    workflow = setup_workflow(args.timezone, args.reminder_days, args.reminder_time)
+except ZoneInfoNotFoundError:
+    parser.error("unknown --timezone. Choose a valid IANA time zone.")
+except ValueError as error:
+    parser.error(str(error))
+
+target = args.folder.expanduser()
 if not target.name or target.is_symlink() or target.exists():
     sys.exit("Choose a new folder. Existing folders and links are never overwritten.")
 root = target.parent.resolve(strict=True) / target.name
@@ -57,7 +89,9 @@ for name in ("index.html", "reviewer_helper.html"):
 for doc in ("Reviewer-Methodological-Guide.md", "Review-Entry-Template.txt"):
     (tools / doc.lower()).write_bytes((public / doc).read_bytes())
 (tools / "readme.md").write_bytes((src / "README.md").read_bytes())
-if sys.argv[3] == "--demo":
+with (tools / "review workflow.json").open("x", encoding="utf-8") as file:
+    file.write(json.dumps(workflow, indent=2) + "\n")
+if args.demo:
     demo = root / "2025" / "Example"
     demo.mkdir(parents=True)
     (demo / "review.txt").write_bytes((repo / "examples/review.txt").read_bytes())
@@ -68,11 +102,10 @@ app="$root/referee.app"
 if [[ -d "$src/app" ]]; then
     /bin/zsh -f "$src/app/build-app.sh" "$root"
 else
-    /usr/bin/codesign --verify --strict --all-architectures "$src/referee.app"
     /usr/bin/ditto "$src/referee.app" "$app"
 fi
 /usr/bin/codesign --verify --strict --all-architectures "$app"
 print -r -- 'referee-public-3' > "$root/index tools/referee-3.txt"
-"$python" -I -B "$app/Contents/Resources/helpers/build_index.py" --root "$root" --init --timezone UTC
+"$python" -I -B "$app/Contents/Resources/helpers/build_index.py" --root "$root" --init
 "$app/Contents/MacOS/peer-review" --check-archive "$root" > /dev/null
 print -r -- "Ready. Open $app in Finder."

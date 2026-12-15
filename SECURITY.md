@@ -8,7 +8,7 @@ Use GitHub's **Security → Report a vulnerability** if available. Otherwise con
 
 Include the revision, operating system, affected feature, observed impact, a minimal reproduction with invented data and any safe workaround. Report a suspected disclosure to the appropriate editor or institutional contact through approved channels. Preserve evidence privately and revoke exposed credentials when applicable.
 
-## Referee 3.0 for Mac
+## Referee 3.0.1 for Mac
 
 Use a fresh archive with a private account and encrypted storage. Native draft encryption is opt-in per round. It does not protect manuscripts, retained copies, browser drafts, index files or exports. Follow the [privacy guide](PRIVACY.md) before using any provider. The Mac app runs bundled Python helpers and accepts only a 3.0 archive marker. A marker identifies the format and cannot establish trust. Open only archives and downloads you trust.
 

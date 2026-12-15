@@ -1,4 +1,5 @@
 """Integration checks with an empty archive, a fictional review and a temporary home."""
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HELPERS = ROOT / "macos/helpers"
 sys.path.insert(0, str(HELPERS))
 import build_index
+from review_workflow import select_native_alerts, setup_workflow
 
 
 class ArchiveTests(unittest.TestCase):
@@ -92,6 +94,67 @@ class ArchiveTests(unittest.TestCase):
         self.tools.symlink_to(other, target_is_directory=True)
         refused(self.archive)
         self.assertFalse((self.support / "Referee 3").exists())
+
+    def calendar(self):
+        return json.loads((self.tools / "peer-review-calendar.json").read_text(encoding="utf-8"))
+
+    def set_deadline(self):
+        row = self.review()
+        edit = ["set-review", "--record", row["id"], "--state", "open",
+                "--expected-state", "open", "--deadline", "2099-12-01"]
+        preview = json.loads(self.invoke("manage_reviews", *edit))
+        self.invoke("manage_reviews", "--apply", *edit, "--expected-version", preview["version"])
+
+    def test_deadlines_have_no_alerts_by_default(self):
+        self.assertEqual(self.workflow(), setup_workflow())
+        self.set_deadline()
+        calendar = self.calendar()
+        self.assertEqual(calendar["reminder_days"], [])
+        self.assertIsNone(calendar["reminder_time"])
+        deadline, = calendar["open_reviews"]
+        self.assertEqual(deadline["due_date"], "2099-12-01")
+        self.assertEqual(deadline["alerts"], [])
+        self.assertEqual(select_native_alerts(deadline["alerts"], datetime.now(timezone.utc)), [])
+
+    def test_existing_schedule_survives_preview_edit_and_rebuild(self):
+        plan = setup_workflow("Asia/Tokyo", "3,10", "16:30")
+        settings = self.tools / "review workflow.json"
+        settings.write_text(json.dumps(plan), encoding="utf-8")
+        self.set_deadline()
+        self.assertEqual(self.workflow(), plan | {"records": self.workflow()["records"]})
+        calendar = self.calendar()
+        deadline, = calendar["open_reviews"]
+        self.assertEqual(deadline["timezone"], "Asia/Tokyo")
+        alerts = deadline["alerts"]
+        self.assertEqual([item["days_before"] for item in alerts], [10, 3])
+        self.assertEqual([item["at"] for item in alerts],
+                         ["2099-11-21T16:30:00+09:00", "2099-11-28T16:30:00+09:00"])
+        self.assertEqual(select_native_alerts(alerts, datetime(2100, 1, 1, tzinfo=timezone.utc)), [])
+        saved = settings.read_bytes()
+        self.invoke("build_index", "--init", "--timezone", "UTC")
+        self.invoke("build_index")
+        self.assertEqual(settings.read_bytes(), saved)
+        self.assertEqual(self.calendar()["open_reviews"], calendar["open_reviews"])
+
+    def test_schedule_requires_explicit_offsets_and_time(self):
+        self.assertEqual(setup_workflow("Pacific/Auckland")["reminder_days"], [])
+        for days, hour in ((None, "08:00"), ("3", None), ("", "08:00"), ("-1", "08:00"),
+                           ("0,5", "08:00"), ("366", "08:00"), ("1,2,3,4,5,6,7,8,9", "08:00"),
+                           ("1", "24:00"), ("1", "14:60"), ("2", "9:00")):
+            with self.subTest(days=days, hour=hour), self.assertRaises(ValueError):
+                setup_workflow("UTC", days, hour)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS setup")
+    def test_setup_rejects_bad_options_before_creating_a_folder(self):
+        setup = ["/bin/zsh", "-f", str(ROOT / "macos/setup.sh")]
+        target = self.archive.parent / "New archive"
+        for args in ([], [str(target), "--timezone", "Unknown/City"],
+                     [str(target), "--reminder-days", "3"], [str(target), "--reminder-time", "09:45"]):
+            with self.subTest(args=args):
+                result = subprocess.run([*setup, *args], env=self.env, cwd=self.archive,
+                                        capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse(target.exists())
 
     def test_initialization_and_human_revision(self):
         self.assertEqual(self.rows(), [])

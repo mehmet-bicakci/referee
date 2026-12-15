@@ -114,6 +114,25 @@ test('reassignment blocks stale export, editing and restoring an earlier author 
   assert.doesNotMatch(out.text,/-test|ollama|j-doe|lab-review/);
 });
 
+test('new drafts have no translation target and reopened drafts keep their language',()=>{
+  const {run}=fixture();
+  run('start({draft:{},history:[],provider:"off",title:"A Trial",meta:"Demo"})');
+  assert.equal(run("draft.language"),"");
+  run('start({draft:{language:"Arabic"},history:[],provider:"off",title:"A Trial",meta:"Demo"})');
+  assert.equal(run("draft.language"),"Arabic");
+});
+
+test('legacy disclosure credit cannot become a custom journal note',()=>{
+  const {run}=fixture();
+  const prior="Prepared by a human reviewer using Referee (https://github.com/example/referee). AI assistance was used for translation.";
+  run('const old=draft.reports.author; old.operations=["translate-only"]');
+  for (const [separator,custom] of [["",""],["\n","Journal-specific addition."],[" ","Same-line addition."]]) {
+    run('old.disclosure='+JSON.stringify(prior+separator+custom)+';delete old.generated;neutralizeDisclosure(old)');
+    assert.equal(run("old.disclosure"),custom);
+    assert.equal(run("old.generated"),"Prepared by a human reviewer using Referee. AI assistance was used for translation.");
+  }
+});
+
 test('legacy originals remain readable but cannot be restored, custom disclosures survive',()=>{
   const {run,elements}=fixture();
   run(`const old=draft.reports.author;
@@ -238,7 +257,8 @@ test('clean up and undo dispatch input events and refresh the final copy',()=>{
   reportClear.onclick();
   assert.match(elements.findLast(e=>e.className==='result flow').textContent,/author-test/);
   click('txt');click('checked · continue');
-  assert.match(messages.at(-1).text,/human reviewer using Referee .*github.com\/mehmet-bicakci\/referee/);
+  assert.match(messages.at(-1).text,/Prepared by a human reviewer using Referee\.$/);
+  assert.doesNotMatch(messages.at(-1).text,/github\.com/);
   assert.doesNotMatch(messages.at(-1).text,/AI assistance/);
 });
 

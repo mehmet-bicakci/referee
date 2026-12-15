@@ -10,6 +10,22 @@
     boot({});
     assert(events[0].type==="ready","ready");
     assert(draft.privacy==="strict"&&assistanceLevel==="manual","private default");
+    assert(draft.language===""&&!disclosureText({}).includes("github"),"no preset language or account link");
+    assert(disclosureText({operations:["translate-only"]}).includes("AI assistance was used for translation"),"disclose approved writing help");
+    const previousCredit="Prepared by a human reviewer using Referee (https://github.com/example/referee). AI assistance was used for translation.";
+    for(const separator of [" ","\n"]){
+      const older={disclosure:previousCredit+separator+"My own disclosure.",operations:["translate-only"]};
+      neutralizeDisclosure(older);
+      assert(older.disclosure==="My own disclosure."&&older.generated===disclosureText(older),"preserve the custom disclosure without a duplicate credit");
+    }
+    openPage("settings");
+    assert(!/taylor|mdpi/i.test(main.textContent),"no preferred publisher");
+    const position=main.querySelector("select[aria-label='manuscript position']");
+    assert(position.value==="left","default reading order");
+    change(position,"right");
+    assert(draft.appearance.paperSide==="right"&&events.filter(e=>e.type==="layout").at(-1).paperSide==="right","position applied to this round");
+    boot({});
+    assert(events.filter(e=>e.type==="layout").at(-1).paperSide==="left","no layout inheritance across rounds");
     assert(document.documentElement.scrollWidth<=460,"no overflow at narrow width");
     const keys=guidedQuestions().map(q=>q.key);
     let row=questionRows.get(keys[0]);
@@ -208,6 +224,10 @@
     assert(!get("generate translation"),"human reviewed stays ai free");
     assistanceChanged({level:"writing"});
     assert(!get("generate questions")&&!get("generate evidence check"),"text mode excludes evidence and question models");
+    draft.language="";
+    click("generate translation");
+    assert(!document.querySelector("dialog[open]")&&byId("notice").textContent.includes("target language"),"translation requires an explicit target");
+    draft.language="English";
     click("generate translation");
     assert(events.at(-1).type!=="request","translation requires preview");
     click("checked · continue");

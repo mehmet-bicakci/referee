@@ -22,7 +22,7 @@ MODULES = ("workspace", "reader", "kept", "drafts", "evidence", "report-import",
 ASSETS = ("methods.js", "review-tools.js", "workspace.js", "sessions.js",
           "annotations.js", "revisions.js", "consistency.js", "report-edits.js",
           "journal-forms.js", "workspace.html", "peer-review.icns")
-INPUTS = ("build-app.sh", "peer-review.m", "reader-tools.inc", *ASSETS,
+INPUTS = ("build-app.sh", "peer-review.m", "reader-tools.inc", "review-layout.h", *ASSETS,
           *(module + ext for module in MODULES for ext in (".h", ".m")))
 OUTPUTS = ("Info.plist", "MacOS/peer-review", "_CodeSignature/CodeResources",
            *("Resources/" + asset for asset in ASSETS),
@@ -68,10 +68,10 @@ def inventory(app, source):
         if payload["Resources/helpers/" + name] != regular(source.parent / "helpers" / name):
             raise ValueError("bundled helper differs from its source")
     info = plistlib.loads(payload["Info.plist"])
-    if (info.get("CFBundleShortVersionString") != "3.0"
+    if (info.get("CFBundleShortVersionString") != "3.0.1"
             or info.get("CFBundleIdentifier") != "org.referee.review.mac3"
             or info.get("CFBundleExecutable") != "peer-review"
-            or info.get("CFBundleVersion") != "39"):
+            or info.get("CFBundleVersion") != "40"):
         raise ValueError("unexpected bundle identity or version")
     if not os.access(contents / "MacOS/peer-review", os.X_OK):
         raise ValueError("missing executable permission")
@@ -141,9 +141,9 @@ def self_test(base):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"synthetic")
     plist = app / "Contents/Info.plist"
-    plist.write_bytes(plistlib.dumps({"CFBundleShortVersionString": "3.0",
+    plist.write_bytes(plistlib.dumps({"CFBundleShortVersionString": "3.0.1",
                                      "CFBundleIdentifier": "org.referee.review.mac3",
-                                     "CFBundleExecutable": "peer-review", "CFBundleVersion": "39"}))
+                                     "CFBundleExecutable": "peer-review", "CFBundleVersion": "40"}))
     binary = app / "Contents/MacOS/peer-review"
     binary.chmod(0o700)
     output = base / "fixture.zip"
@@ -198,7 +198,7 @@ def main():
         payload = inventory(app, SOURCE)
         subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(app)],
                        cwd=root, env=env, check=True)
-        print(f"verified Referee 3.0 build 39, {len(payload)} files. "
+        print(f"verified Referee 3.0.1 build 40, {len(payload)} files. "
               "an existing trusted archive is required.")
         if args.output:
             print("sha256", export(payload, args.output))

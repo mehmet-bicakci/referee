@@ -12,6 +12,8 @@ The open queue orders accepted assignments by confirmed date and keeps undated a
 
 Completion is separate from documentary evidence. An entry marked `Submitted` is a self-report. Save an actual submission date or receipt only when available. Keep human confirmation and certificate-backed service distinct from a verified submission.
 
+New archives use UTC unless you select an IANA time zone with `--timezone` during initialization. Reminder alerts start off. To opt in, set `reminder_days` to a list of one to eight day offsets from 1 to 365 and `reminder_time` to your chosen 24-hour time (`HH:MM`) in `Index Tools/Review Workflow.json`. Set `reminder_days` to `[]` to disable alerts again. Rebuild the index after editing. Your existing workflow settings are preserved.
+
 ## Review Notes and Handoffs
 
 Use the [workbook](Source/reviewer_helper.html) and [methodological guide](Reviewer-Methodological-Guide.md) to structure your own review. Drafts and checklist entries do not advance submission status. Export deliberate workbook backups to approved private storage.
